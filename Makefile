@@ -47,7 +47,7 @@ TEST_DATA = $(shell find test_data -name '*.data')
 OPENFLOWJ_OUTPUT_DIR = ${LOXI_OUTPUT_DIR}/openflowj
 OPENFLOWJ_ECLIPSE_WORKSPACE = openflowj-loxi
 
-all: c python2 python3 java wireshark
+all: c python2 python3 java wireshark cpp
 
 c: .loxi_ts.c
 
@@ -123,6 +123,12 @@ wireshark: .loxi_ts.wireshark
 	./loxigen.py --install-dir=${LOXI_OUTPUT_DIR} --lang=wireshark
 	touch $@
 
+cpp: .loxi_ts.cpp
+
+.loxi_ts.cpp: ${LOXI_PY_FILES} ${LOXI_TEMPLATE_FILES} ${INPUT_FILES} ${TEST_DATA}
+	./loxigen.py --install-dir=${LOXI_OUTPUT_DIR} --lang=cpp
+	touch $@
+
 clean:
 	rm -rf loxi_output # only delete generated files in the default directory
 	rm -f .loxi_ts.*
@@ -136,7 +142,7 @@ debug:
 	@echo
 	@echo "INPUT_FILES=\"${INPUT_FILES}\""
 
-check-all: check check-c check-py2 check-py3 check-java
+check-all: check check-c check-py2 check-py3 check-java check-cpp
 
 check:
 	nosetests3
@@ -162,6 +168,11 @@ check-py3: python3
 check-c: c
 	make -j4 -C ${LOXI_OUTPUT_DIR}/locitest
 	${LOXI_OUTPUT_DIR}/locitest/locitest
+
+check-cpp: cpp
+	cmake -S ${LOXI_OUTPUT_DIR}/cpp_loxi -B ${LOXI_OUTPUT_DIR}/cpp_loxi/build
+	cmake --build ${LOXI_OUTPUT_DIR}/cpp_loxi/build
+	ctest --output-on-failure --test-dir ${LOXI_OUTPUT_DIR}/cpp_loxi/build
 
 pylint:
 	pylint -E ${LOXI_PY_FILES}

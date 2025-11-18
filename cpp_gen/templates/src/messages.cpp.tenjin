@@ -1,0 +1,81 @@
+#include "ofp/messages.hpp"
+
+namespace ${namespace} {
+
+<?py if messages: ?>
+<?py for message in messages: ?>
+${message.cpp_name}::${message.cpp_name}(Version version)
+    : Message(version) {
+    adopt(${message.c_new}(detail::to_of_version(version)), version);
+}
+
+${message.cpp_name}::${message.cpp_name}(of_object_t* raw, Version version) {
+    adopt(raw, version);
+}
+
+<?py accessible_fields = [field for field in message.fields if field.has_accessor] ?>
+<?py if accessible_fields: ?>
+<?py     for field in accessible_fields: ?>
+${field.cpp_type} ${message.cpp_name}::${field.cpp_name}() const {
+    auto* handle = reinterpret_cast<${message.c_typedef}*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("${message.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+    ${field.cpp_type} value(version());
+    detail::check_status(${field.c_getter}(handle, value.mutable_raw()), "${field.c_getter} failed");
+    return value;
+<?py         elif field.kind == "action_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "instruction_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         else: ?>
+    ${field.cpp_type} value{};
+<?py             getter_accessor = field.getter_accessor or "&value" ?>
+    detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+    return value;
+<?py         #endif ?>
+}
+
+<?py         setter_signature = f"{field.cpp_type} value" ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py             setter_signature = f"const {field.cpp_type}& value" ?>
+<?py         #endif ?>
+void ${message.cpp_name}::${field.setter_name}(${setter_signature}) {
+    auto* handle = reinterpret_cast<${message.c_typedef}*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("${message.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_match_t*>(value.raw())), "${field.c_setter} failed");
+<?py         elif field.kind == "action_list": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw())), "${field.c_setter} failed");
+<?py         elif field.kind == "instruction_list": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw())), "${field.c_setter} failed");
+<?py         else: ?>
+<?py             setter_argument = field.setter_argument or "value" ?>
+    detail::check_status(${field.c_setter}(handle, ${setter_argument}), "${field.c_setter} failed");
+<?py         #endif ?>
+}
+
+<?py     #endfor ?>
+<?py #endif ?>
+
+${message.cpp_name} ${message.cpp_name}::decode(BufferView view) {
+    of_object_t* raw = detail::decode_message(view);
+    detail::ensure_object_id(raw, ${message.object_id}, "${message.cpp_name}");
+    auto version = detail::from_of_version(raw->version);
+    return ${message.cpp_name}(raw, version);
+}
+
+<?py #endfor ?>
+<?py #endif ?>
+} // namespace ${namespace}

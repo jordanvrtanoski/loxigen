@@ -1,0 +1,236 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+extern "C" {
+#include <loci/loci_base.h>
+}
+
+namespace ${namespace} {
+
+namespace detail {
+
+inline std::uint8_t parse_hex_digit(char c) {
+    if (c >= '0' && c <= '9') {
+        return static_cast<std::uint8_t>(c - '0');
+    }
+    if (c >= 'a' && c <= 'f') {
+        return static_cast<std::uint8_t>(10 + (c - 'a'));
+    }
+    if (c >= 'A' && c <= 'F') {
+        return static_cast<std::uint8_t>(10 + (c - 'A'));
+    }
+    throw std::invalid_argument("Invalid hex digit");
+}
+
+inline std::uint8_t parse_hex_byte(std::string_view token) {
+    if (token.empty() || token.size() > 2) {
+        throw std::invalid_argument("Invalid hex byte length");
+    }
+    std::uint8_t value = 0;
+    for (char c : token) {
+        value = static_cast<std::uint8_t>((value << 4) | parse_hex_digit(c));
+    }
+    return value;
+}
+
+inline std::uint8_t parse_dec_byte(std::string_view token) {
+    if (token.empty() || token.size() > 3) {
+        throw std::invalid_argument("Invalid decimal byte length");
+    }
+    std::uint32_t value = 0;
+    for (char c : token) {
+        if (c < '0' || c > '9') {
+            throw std::invalid_argument("Invalid decimal digit");
+        }
+        value = value * 10 + static_cast<std::uint32_t>(c - '0');
+        if (value > 255) {
+            throw std::invalid_argument("Decimal byte overflow");
+        }
+    }
+    return static_cast<std::uint8_t>(value);
+}
+
+} // namespace detail
+
+class MacAddress {
+public:
+    MacAddress() noexcept = default;
+    explicit MacAddress(const of_mac_addr_t& raw) noexcept : value_{raw} {}
+
+    static MacAddress broadcast() noexcept { return MacAddress(of_mac_addr_all_ones); }
+    static MacAddress zero() noexcept { return MacAddress(of_mac_addr_all_zeros); }
+    static MacAddress from_string(std::string_view text) {
+        std::array<std::uint8_t, OF_MAC_ADDR_BYTES> bytes{};
+        std::size_t start = 0;
+        for (std::size_t i = 0; i < OF_MAC_ADDR_BYTES; ++i) {
+            auto end = (i == OF_MAC_ADDR_BYTES - 1) ? text.size() : text.find(':', start);
+            if (end == std::string_view::npos) {
+                throw std::invalid_argument("MAC address is missing components");
+            }
+            auto token = text.substr(start, end - start);
+            bytes[i] = detail::parse_hex_byte(token);
+            start = end + 1;
+        }
+        if (start < text.size()) {
+            throw std::invalid_argument("MAC address has extra data");
+        }
+        of_mac_addr_t raw{};
+        std::memcpy(raw.addr, bytes.data(), OF_MAC_ADDR_BYTES);
+        return MacAddress(raw);
+    }
+
+    std::array<std::uint8_t, OF_MAC_ADDR_BYTES> bytes() const noexcept {
+        std::array<std::uint8_t, OF_MAC_ADDR_BYTES> out{};
+        std::memcpy(out.data(), value_.addr, OF_MAC_ADDR_BYTES);
+        return out;
+    }
+
+    void set_bytes(const std::array<std::uint8_t, OF_MAC_ADDR_BYTES>& bytes) noexcept {
+        std::memcpy(value_.addr, bytes.data(), OF_MAC_ADDR_BYTES);
+    }
+
+    const of_mac_addr_t& raw() const noexcept { return value_; }
+    of_mac_addr_t* mutable_raw() noexcept { return &value_; }
+
+    std::string to_string() const {
+        char buffer[OF_MAC_ADDR_BYTES * 3] = {};
+        int offset = 0;
+        for (std::size_t i = 0; i < OF_MAC_ADDR_BYTES; ++i) {
+            offset += std::snprintf(buffer + offset, sizeof(buffer) - offset, "%02x%s", value_.addr[i],
+                                    (i + 1 == OF_MAC_ADDR_BYTES) ? "" : ":");
+        }
+        return std::string(buffer, offset);
+    }
+
+    friend bool operator==(const MacAddress& lhs, const MacAddress& rhs) noexcept {
+        return std::memcmp(lhs.value_.addr, rhs.value_.addr, OF_MAC_ADDR_BYTES) == 0;
+    }
+
+    friend bool operator!=(const MacAddress& lhs, const MacAddress& rhs) noexcept {
+        return !(lhs == rhs);
+    }
+
+private:
+    of_mac_addr_t value_{};
+};
+
+class IPv4Address {
+public:
+    IPv4Address() noexcept = default;
+    explicit IPv4Address(of_ipv4_t raw) noexcept : value_{raw} {}
+
+    static IPv4Address from_uint32(std::uint32_t value) noexcept { return IPv4Address(value); }
+    static IPv4Address from_string(std::string_view text) {
+        std::uint32_t result = 0;
+        std::size_t start = 0;
+        for (int i = 0; i < 4; ++i) {
+            auto end = (i == 3) ? text.size() : text.find('.', start);
+            if (end == std::string_view::npos) {
+                throw std::invalid_argument("IPv4 address is missing components");
+            }
+            auto token = text.substr(start, end - start);
+            auto byte = detail::parse_dec_byte(token);
+            result = (result << 8) | byte;
+            start = end + 1;
+        }
+        if (start < text.size()) {
+            throw std::invalid_argument("IPv4 address has extra data");
+        }
+        return IPv4Address(static_cast<of_ipv4_t>(result));
+    }
+
+    std::uint32_t value() const noexcept { return value_; }
+    const of_ipv4_t& raw() const noexcept { return value_; }
+    of_ipv4_t* mutable_raw() noexcept { return &value_; }
+
+    std::string to_string() const {
+        std::string text;
+        text.reserve(15);
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            auto byte = static_cast<std::uint8_t>((value_ >> shift) & 0xFF);
+            if (!text.empty()) {
+                text.push_back('.');
+            }
+            text += std::to_string(byte);
+        }
+        return text;
+    }
+
+    friend bool operator==(const IPv4Address& lhs, const IPv4Address& rhs) noexcept {
+        return lhs.value_ == rhs.value_;
+    }
+
+    friend bool operator!=(const IPv4Address& lhs, const IPv4Address& rhs) noexcept {
+        return !(lhs == rhs);
+    }
+
+private:
+    of_ipv4_t value_ = 0;
+};
+
+class IPv6Address {
+public:
+    IPv6Address() noexcept = default;
+    explicit IPv6Address(const of_ipv6_t& raw) noexcept : value_{raw} {}
+
+    const of_ipv6_t& raw() const noexcept { return value_; }
+    of_ipv6_t* mutable_raw() noexcept { return &value_; }
+
+    std::array<std::uint8_t, OF_IPV6_BYTES> bytes() const noexcept {
+        std::array<std::uint8_t, OF_IPV6_BYTES> out{};
+        std::memcpy(out.data(), value_.addr, OF_IPV6_BYTES);
+        return out;
+    }
+
+    void set_bytes(const std::array<std::uint8_t, OF_IPV6_BYTES>& bytes) noexcept {
+        std::memcpy(value_.addr, bytes.data(), OF_IPV6_BYTES);
+    }
+
+    friend bool operator==(const IPv6Address& lhs, const IPv6Address& rhs) noexcept {
+        return std::memcmp(lhs.value_.addr, rhs.value_.addr, OF_IPV6_BYTES) == 0;
+    }
+
+    friend bool operator!=(const IPv6Address& lhs, const IPv6Address& rhs) noexcept {
+        return !(lhs == rhs);
+    }
+
+private:
+    of_ipv6_t value_{};
+};
+
+class PortNumber {
+public:
+    PortNumber() noexcept = default;
+    explicit PortNumber(of_port_no_t raw) noexcept : value_{raw} {}
+
+    static PortNumber from_uint32(std::uint32_t value) noexcept { return PortNumber(static_cast<of_port_no_t>(value)); }
+    static PortNumber controller() noexcept { return PortNumber(OFPP_CONTROLLER); }
+    static PortNumber any() noexcept { return PortNumber(OFPP_ANY); }
+
+    const of_port_no_t& raw() const noexcept { return value_; }
+    of_port_no_t* mutable_raw() noexcept { return &value_; }
+
+    std::uint32_t value() const noexcept { return value_; }
+
+    std::string to_string() const { return std::to_string(value_); }
+
+    friend bool operator==(const PortNumber& lhs, const PortNumber& rhs) noexcept {
+        return lhs.value_ == rhs.value_;
+    }
+
+    friend bool operator!=(const PortNumber& lhs, const PortNumber& rhs) noexcept {
+        return !(lhs == rhs);
+    }
+
+private:
+    of_port_no_t value_ = 0;
+};
+
+} // namespace ${namespace}

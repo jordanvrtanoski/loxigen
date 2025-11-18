@@ -1,0 +1,44 @@
+#pragma once
+
+#include "ofp/base.hpp"
+
+#include <cstring>
+
+extern "C" {
+#include <loci/of_match.h>
+}
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+class Match {
+public:
+    Match() noexcept;
+    explicit Match(Version version) noexcept;
+
+    Match(const Match& other) noexcept;
+    Match& operator=(const Match& other) noexcept;
+    Match(Match&&) noexcept = default;
+    Match& operator=(Match&&) noexcept = default;
+
+    Version version() const noexcept;
+    void set_version(Version version) noexcept;
+    void clear_fields() noexcept;
+
+    const of_match_fields_t& fields() const noexcept { return match_.fields; }
+    of_match_fields_t& fields() noexcept { return match_.fields; }
+
+    const of_match_fields_t& masks() const noexcept { return match_.masks; }
+    of_match_fields_t& masks() noexcept { return match_.masks; }
+
+    const of_match_t* raw() const noexcept { return &match_; }
+    of_match_t* mutable_raw() noexcept { return &match_; }
+
+private:
+    void init(Version version) noexcept;
+
+    of_match_t match_{};
+};
+
+} // namespace ${namespace}

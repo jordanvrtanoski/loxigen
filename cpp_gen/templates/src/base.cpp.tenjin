@@ -1,0 +1,185 @@
+#include "ofp/base.hpp"
+
+#include <cstdlib>
+#include <cstring>
+
+namespace ${namespace} {
+
+LociError::LociError(const char* what_arg) : std::runtime_error(what_arg) {}
+LociError::LociError(const std::string& what_arg) : std::runtime_error(what_arg) {}
+
+namespace detail {
+
+of_version_t to_of_version(Version version) noexcept {
+    return static_cast<of_version_t>(static_cast<std::uint8_t>(version));
+}
+
+Version from_of_version(of_version_t version) {
+    switch (version) {
+    case OF_VERSION_1_0:
+        return Version::v1_0;
+    case OF_VERSION_1_1:
+        return Version::v1_1;
+    case OF_VERSION_1_2:
+        return Version::v1_2;
+    case OF_VERSION_1_3:
+        return Version::v1_3;
+    case OF_VERSION_1_4:
+        return Version::v1_4;
+    case OF_VERSION_1_5:
+        return Version::v1_5;
+    default:
+        throw LociError("Unsupported OpenFlow version in decoded message");
+    }
+}
+
+void check_status(int status, const char* action) {
+    if (status < 0) {
+        throw LociError(action);
+    }
+}
+
+[[noreturn]] void throw_null_handle(const char* context) {
+    throw LociError(context);
+}
+
+void ensure_object_id(of_object_t* obj, of_object_id_t expected, const char* type_name) {
+    if (!obj) {
+        throw_null_handle("Decoded LOCI object is null");
+    }
+    if (obj->object_id != expected) {
+        of_object_delete(obj);
+        throw LociError(std::string("Type mismatch decoding ") + type_name);
+    }
+}
+
+static of_object_t* duplicate(of_object_t* raw) {
+    if (!raw) {
+        return nullptr;
+    }
+    of_object_t* copy = of_object_dup(raw);
+    if (!copy) {
+        throw LociError("of_object_dup failed");
+    }
+    return copy;
+}
+
+static void* allocate_copy(const BufferView& view) {
+    if (view.empty() || view.data() == nullptr) {
+        throw LociError("Cannot decode from an empty BufferView");
+    }
+    void* storage = std::malloc(view.size());
+    if (!storage) {
+        throw LociError("Failed to allocate buffer for decode");
+    }
+    std::memcpy(storage, view.data(), view.size());
+    return storage;
+}
+
+of_object_t* decode_message(BufferView view) {
+    auto* bytes = static_cast<uint8_t*>(allocate_copy(view));
+    of_object_t* obj = of_object_new_from_message(bytes, static_cast<int>(view.size()));
+    if (!obj) {
+        std::free(bytes);
+        throw LociError("of_object_new_from_message failed");
+    }
+    return obj;
+}
+
+} // namespace detail
+
+ObjectHandle::ObjectHandle(const ObjectHandle& other) : raw_{detail::duplicate(other.raw_)} {}
+
+ObjectHandle& ObjectHandle::operator=(const ObjectHandle& other) {
+    if (this == &other) {
+        return *this;
+    }
+    reset();
+    raw_ = detail::duplicate(other.raw_);
+    return *this;
+}
+
+ObjectHandle::ObjectHandle(ObjectHandle&& other) noexcept : raw_{other.raw_} {
+    other.raw_ = nullptr;
+}
+
+ObjectHandle& ObjectHandle::operator=(ObjectHandle&& other) noexcept {
+    if (this != &other) {
+        reset();
+        raw_ = other.raw_;
+        other.raw_ = nullptr;
+    }
+    return *this;
+}
+
+ObjectHandle::~ObjectHandle() {
+    reset();
+}
+
+void ObjectHandle::reset(of_object_t* raw) noexcept {
+    if (raw_ && raw_ != raw) {
+        of_object_delete(raw_);
+    }
+    raw_ = raw;
+}
+
+Object::Object(const Object& other) : version_{other.version_}, handle_(other.handle_) {}
+
+Object& Object::operator=(const Object& other) {
+    if (this != &other) {
+        version_ = other.version_;
+        handle_ = other.handle_;
+    }
+    return *this;
+}
+
+std::uint16_t Object::length() const noexcept {
+    if (!handle_) {
+        return 0;
+    }
+    return static_cast<std::uint16_t>(handle_.get()->length);
+}
+
+void Object::adopt(of_object_t* raw, Version version) {
+    if (!raw) {
+        detail::throw_null_handle("Cannot adopt null LOCI object");
+    }
+    handle_.reset(raw);
+    version_ = version;
+}
+
+Buffer Object::to_buffer() const {
+    auto* raw = raw_handle();
+    if (!raw) {
+        detail::throw_null_handle("Cannot encode null LOCI object");
+    }
+    Buffer buffer(static_cast<std::size_t>(raw->length));
+    if (raw->length > 0) {
+        std::memcpy(buffer.data(), OF_OBJECT_BUFFER_INDEX(raw, 0), static_cast<std::size_t>(raw->length));
+    }
+    return buffer;
+}
+
+std::uint32_t Message::xid() const {
+    auto* raw = raw_handle();
+    if (!raw) {
+        detail::throw_null_handle("Message handle is null");
+    }
+    std::uint32_t xid_value = 0;
+    detail::check_status(of_object_xid_get(raw, &xid_value), "of_object_xid_get failed");
+    return xid_value;
+}
+
+void Message::set_xid(std::uint32_t xid) {
+    auto* raw = raw_handle();
+    if (!raw) {
+        detail::throw_null_handle("Message handle is null");
+    }
+    detail::check_status(of_object_xid_set(raw, xid), "of_object_xid_set failed");
+}
+
+Buffer Message::encode() const {
+    return to_buffer();
+}
+
+} // namespace ${namespace}

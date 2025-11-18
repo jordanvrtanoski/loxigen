@@ -1,0 +1,49 @@
+#pragma once
+
+#include "ofp/base.hpp"
+#include "ofp/enums.hpp"
+#include "ofp/types.hpp"
+
+<?py for include in message_includes: ?>
+#include ${include}
+<?py #endfor ?>
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+<?py if not messages: ?>
+// No message classes available for the selected versions yet.
+<?py else: ?>
+<?py for message in messages: ?>
+class ${message.cpp_name} : public Message {
+public:
+    explicit ${message.cpp_name}(Version version = ${default_version_expr});
+
+<?py accessible_fields = [field for field in message.fields if field.has_accessor] ?>
+<?py if accessible_fields: ?>
+<?py     for field in accessible_fields: ?>
+    ${field.cpp_type} ${field.cpp_name}() const;
+<?py         setter_param = f"{field.cpp_type} value" ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py             setter_param = f"const {field.cpp_type}& value" ?>
+<?py         #endif ?>
+    void ${field.setter_name}(${setter_param});
+
+<?py     #endfor ?>
+<?py else: ?>
+    // No direct field accessors are available yet for this message.
+<?py #endif ?>
+
+    static ${message.cpp_name} decode(BufferView view);
+    static ${message.cpp_name} decode(const Buffer& buffer) {
+        return decode(BufferView(buffer.data(), buffer.size()));
+    }
+
+private:
+    ${message.cpp_name}(of_object_t* raw, Version version);
+};
+
+<?py #endfor ?>
+<?py #endif ?>
+} // namespace ${namespace}

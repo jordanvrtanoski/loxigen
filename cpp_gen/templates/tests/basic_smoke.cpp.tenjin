@@ -1,0 +1,44 @@
+#include "ofp/base.hpp"
+#include "ofp/actions.hpp"
+#include "ofp/builders.hpp"
+#include "ofp/instructions.hpp"
+#include "ofp/messages.hpp"
+
+#include <cassert>
+
+int main() {
+<?py default_version_expr = f"{namespace}::" + default_version_cpp if default_version_cpp else f"{namespace}::Version::v0_0" ?>
+    ${namespace}::Object base_obj{${default_version_expr}};
+    assert(base_obj.version() == ${default_version_expr});
+    assert(!base_obj.valid());
+<?py if messages: ?>
+    auto msg = ${namespace}::builders::make_${messages[0].builder_name}(${default_version_expr});
+<?py     accessible_fields = [field for field in messages[0].fields if field.has_accessor] ?>
+<?py     if accessible_fields: ?>
+    auto field_value = ${accessible_fields[0].cpp_type}{};
+    msg.${accessible_fields[0].setter_name}(field_value);
+<?py     #endif ?>
+    auto encoded = msg.encode();
+    auto decoded = ${namespace}::${messages[0].cpp_name}::decode(
+        ${namespace}::BufferView(encoded.data(), encoded.size()));
+<?py     if accessible_fields: ?>
+    (void)decoded.${accessible_fields[0].cpp_name}();
+<?py     else: ?>
+    (void)decoded.length();
+<?py     #endif ?>
+<?py #endif ?>
+
+    ${namespace}::ActionList actions;
+    auto set_nw = ${namespace}::builders::actions::set_nw_dst(0x0a000001);
+    actions.append(set_nw);
+    (void)set_nw.nwAddr();
+    auto action_snapshot = actions.entries();
+    assert(!action_snapshot.empty());
+
+    ${namespace}::InstructionList instructions;
+    auto apply_actions = ${namespace}::builders::instructions::apply_actions(actions);
+    instructions.append(apply_actions);
+    auto inst_snapshot = instructions.entries();
+    assert(!inst_snapshot.empty());
+    return 0;
+}

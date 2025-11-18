@@ -1,0 +1,21 @@
+# cpp_loxi
+
+Generated C++ bindings for OpenFlow, produced by LoxiGen's `cpp` backend.
+
+## Supported versions
+
+<?py for version in versions: ?>
+- OpenFlow ${version.label} (wire ${version.wire})
+<?py #endfor ?>
+
+## Layout
+
+- `include/ofp` — public headers in the `${namespace}` namespace.
+- `src` — implementation sources (currently stubs that will expand as the backend matures).
+- `CMakeLists.txt` — bootstrap build configuration targeting C++20.
+
+## Next steps
+
+- Flesh out the generator to emit LOCI-backed wrappers for messages, actions, matches, etc.
+- Integrate this tree with the root CMake project via `add_subdirectory(loxi_output/cpp_loxi)`.
+- Extend tests under `tests/` once they are generated.

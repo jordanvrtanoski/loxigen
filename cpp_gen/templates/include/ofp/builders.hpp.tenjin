@@ -1,0 +1,132 @@
+#pragma once
+
+#include "ofp/messages.hpp"
+#include "ofp/match.hpp"
+#include "ofp/actions.hpp"
+#include "ofp/instructions.hpp"
+
+namespace ${namespace} {
+namespace builders {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+<?py if not messages: ?>
+// No message builders generated for the selected versions.
+<?py else: ?>
+<?py for message in messages: ?>
+<?py     params = [f"Version version = {default_version_expr}"] ?>
+<?py     if message.builder_params: ?>
+<?py         params = [f"{param.cpp_type} {param.name}" for param in message.builder_params] + params ?>
+<?py     #endif ?>
+inline ${message.cpp_name} make_${message.builder_name}(${", ".join(params)}) {
+    ${message.cpp_name} msg(version);
+<?py     for param in message.builder_params: ?>
+    msg.${param.field.setter_name}(${param.name});
+<?py     #endfor ?>
+    return msg;
+}
+
+<?py #endfor ?>
+<?py #endif ?>
+
+<?py if action_helpers: ?>
+namespace actions {
+
+<?py stack = [] ?>
+<?py for helper in action_helpers: ?>
+<?py     namespaces = list(helper.namespaces) ?>
+<?py     common = 0 ?>
+<?py     for idx, name in enumerate(namespaces): ?>
+<?py         if idx < len(stack) and stack[idx] == name: ?>
+<?py             common = idx + 1 ?>
+<?py         else: ?>
+<?py             break ?>
+<?py         #endif ?>
+<?py     #endfor ?>
+<?py     for idx in range(len(stack) - 1, common - 1, -1): ?>
+<?py         closing_name = stack.pop() ?>
+${"    " * idx}} // namespace ${closing_name}
+<?py     #endfor ?>
+<?py     for name in namespaces[common:]: ?>
+${"    " * len(stack)}namespace ${name} {
+<?py         stack.append(name) ?>
+<?py     #endfor ?>
+<?py     action = helper.target ?>
+<?py     accessible_fields = [field for field in action.fields if field.has_accessor] ?>
+<?py     params = [] ?>
+<?py     for field in accessible_fields: ?>
+<?py         param_type = field.cpp_type ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py             param_type = f"const {param_type}&" ?>
+<?py         #endif ?>
+<?py         params.append(f"{param_type} {field.cpp_name}") ?>
+<?py     #endfor ?>
+<?py     params.append(f"Version version = {default_version_expr}") ?>
+<?py     indent = "    " * len(stack) ?>
+${indent}inline ${action.cpp_name} ${helper.name}(${", ".join(params)}) {
+${indent}    ${action.cpp_name} action(version);
+<?py     for field in accessible_fields: ?>
+${indent}    action.${field.setter_name}(${field.cpp_name});
+<?py     #endfor ?>
+${indent}    return action;
+${indent}}
+
+<?py #endfor ?>
+<?py for idx in range(len(stack) - 1, -1, -1): ?>
+<?py     closing_name = stack.pop() ?>
+${"    " * idx}} // namespace ${closing_name}
+<?py #endfor ?>
+} // namespace actions
+<?py #endif ?>
+
+<?py if instruction_helpers: ?>
+namespace instructions {
+
+<?py stack = [] ?>
+<?py for helper in instruction_helpers: ?>
+<?py     namespaces = list(helper.namespaces) ?>
+<?py     common = 0 ?>
+<?py     for idx, name in enumerate(namespaces): ?>
+<?py         if idx < len(stack) and stack[idx] == name: ?>
+<?py             common = idx + 1 ?>
+<?py         else: ?>
+<?py             break ?>
+<?py         #endif ?>
+<?py     #endfor ?>
+<?py     for idx in range(len(stack) - 1, common - 1, -1): ?>
+<?py         closing_name = stack.pop() ?>
+${"    " * idx}} // namespace ${closing_name}
+<?py     #endfor ?>
+<?py     for name in namespaces[common:]: ?>
+${"    " * len(stack)}namespace ${name} {
+<?py         stack.append(name) ?>
+<?py     #endfor ?>
+<?py     inst = helper.target ?>
+<?py     accessible_fields = [field for field in inst.fields if field.has_accessor] ?>
+<?py     params = [] ?>
+<?py     for field in accessible_fields: ?>
+<?py         param_type = field.cpp_type ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list"}: ?>
+<?py             param_type = f"const {param_type}&" ?>
+<?py         #endif ?>
+<?py         params.append(f"{param_type} {field.cpp_name}") ?>
+<?py     #endfor ?>
+<?py     params.append(f"Version version = {default_version_expr}") ?>
+<?py     indent = "    " * len(stack) ?>
+${indent}inline ${inst.cpp_name} ${helper.name}(${", ".join(params)}) {
+${indent}    ${inst.cpp_name} inst(version);
+<?py     for field in accessible_fields: ?>
+${indent}    inst.${field.setter_name}(${field.cpp_name});
+<?py     #endfor ?>
+${indent}    return inst;
+${indent}}
+
+<?py #endfor ?>
+<?py for idx in range(len(stack) - 1, -1, -1): ?>
+<?py     closing_name = stack.pop() ?>
+${"    " * idx}} // namespace ${closing_name}
+<?py #endfor ?>
+} // namespace instructions
+<?py #endif ?>
+
+} // namespace builders
+} // namespace ${namespace}

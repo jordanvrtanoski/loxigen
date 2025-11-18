@@ -1,0 +1,49 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+<?py for include in enum_includes: ?>
+#include ${include}
+<?py #endfor ?>
+
+namespace ${namespace} {
+
+<?py if not enums: ?>
+// No enums available for the selected versions.
+<?py else: ?>
+<?py for enum in enums: ?>
+enum class ${enum.cpp_name} : ${enum.underlying} {
+<?py for entry in enum.entries: ?>
+    ${entry.cpp_name} = ${entry.value},
+<?py #endfor ?>
+};
+
+constexpr ${enum.underlying} to_value(${enum.cpp_name} value) noexcept {
+    return static_cast<${enum.underlying}>(value);
+}
+
+inline const char* to_string(${enum.cpp_name} value) noexcept {
+    switch (value) {
+<?py for entry in enum.entries: ?>
+    case ${enum.cpp_name}::${entry.cpp_name}:
+        return "${entry.cpp_name}";
+<?py #endfor ?>
+    default:
+        return "<unknown>";
+    }
+}
+
+inline std::optional<${enum.cpp_name}> try_parse_${enum.cpp_name}(${enum.underlying} raw) noexcept {
+    switch (raw) {
+<?py for entry in enum.entries: ?>
+    case ${entry.value}:
+        return ${enum.cpp_name}::${entry.cpp_name};
+<?py #endfor ?>
+    default:
+        return std::nullopt;
+    }
+}
+
+<?py #endfor ?>
+<?py #endif ?>
+} // namespace ${namespace}

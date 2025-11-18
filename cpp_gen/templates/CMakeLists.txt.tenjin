@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.20)
+project(ofp_cpp LANGUAGES CXX)
+
+add_library(ofp_cpp
+    src/base.cpp
+    src/messages.cpp
+    src/actions.cpp
+    src/instructions.cpp
+    src/match.cpp
+)
+
+add_library(ofp_cpp::ofp_cpp ALIAS ofp_cpp)
+
+target_include_directories(ofp_cpp
+    PUBLIC
+        ${cmake_source_dir}/include
+        ${cmake_source_dir}/../loci/inc
+)
+
+target_compile_features(ofp_cpp PUBLIC cxx_std_20)
+
+enable_testing()
+
+add_executable(ofp_cpp_tests
+    tests/basic_smoke.cpp
+)
+
+target_link_libraries(ofp_cpp_tests PRIVATE ofp_cpp)
+
+add_test(NAME ofp_cpp_smoke COMMAND ofp_cpp_tests)
+
+install(TARGETS ofp_cpp EXPORT ofp_cppTargets)
+install(DIRECTORY include/ DESTINATION include)

@@ -1,0 +1,137 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+extern "C" {
+#include <loci/loci.h>
+}
+
+namespace ${namespace} {
+
+class LociError : public std::runtime_error {
+public:
+    explicit LociError(const char* what_arg);
+    explicit LociError(const std::string& what_arg);
+};
+
+<?py default_version_name = default_version.enum_name if default_version else "v0_0" ?>
+
+<?py if versions: ?>
+enum class Version : std::uint8_t {
+<?py     for version in versions: ?>
+    ${version.enum_name} = ${version.wire},
+<?py     #endfor ?>
+};
+<?py else: ?>
+enum class Version : std::uint8_t {
+    ${default_version_name} = 0x01,
+};
+<?py #endif ?>
+
+namespace detail {
+of_version_t to_of_version(Version version) noexcept;
+Version from_of_version(of_version_t version);
+of_object_t* decode_message(BufferView view);
+void check_status(int status, const char* action);
+[[noreturn]] void throw_null_handle(const char* context);
+void ensure_object_id(of_object_t* obj, of_object_id_t expected, const char* type_name);
+} // namespace detail
+
+class BufferView {
+public:
+    BufferView() noexcept = default;
+    BufferView(const std::uint8_t* data, std::size_t size) noexcept : view_{data, size} {}
+    explicit BufferView(std::span<const std::uint8_t> span) noexcept : view_{span} {}
+
+    const std::uint8_t* data() const noexcept { return view_.data(); }
+    std::size_t size() const noexcept { return view_.size(); }
+    bool empty() const noexcept { return view_.empty(); }
+    std::span<const std::uint8_t> span() const noexcept { return view_; }
+
+private:
+    std::span<const std::uint8_t> view_{};
+};
+
+class Buffer {
+public:
+    Buffer() = default;
+    explicit Buffer(std::size_t size) : storage_(size) {}
+    explicit Buffer(std::vector<std::uint8_t> data) : storage_(std::move(data)) {}
+
+    std::uint8_t* data() noexcept { return storage_.data(); }
+    const std::uint8_t* data() const noexcept { return storage_.data(); }
+    std::size_t size() const noexcept { return storage_.size(); }
+    bool empty() const noexcept { return storage_.empty(); }
+
+    std::span<std::uint8_t> span() noexcept { return storage_; }
+    std::span<const std::uint8_t> span() const noexcept { return storage_; }
+
+    void resize(std::size_t size) { storage_.resize(size); }
+    void assign(const std::uint8_t* data, std::size_t size) {
+        storage_.assign(data, data + size);
+    }
+
+private:
+    std::vector<std::uint8_t> storage_{};
+};
+
+class ObjectHandle {
+public:
+    ObjectHandle() noexcept = default;
+    explicit ObjectHandle(of_object_t* raw) noexcept : raw_{raw} {}
+
+    ObjectHandle(const ObjectHandle& other);
+    ObjectHandle& operator=(const ObjectHandle& other);
+    ObjectHandle(ObjectHandle&& other) noexcept;
+    ObjectHandle& operator=(ObjectHandle&& other) noexcept;
+
+    ~ObjectHandle();
+
+    void reset(of_object_t* raw = nullptr) noexcept;
+    of_object_t* get() const noexcept { return raw_; }
+    explicit operator bool() const noexcept { return raw_ != nullptr; }
+
+private:
+    of_object_t* raw_ = nullptr;
+};
+
+class Object {
+public:
+    Object() = default;
+    explicit Object(Version version) noexcept : version_{version} {}
+    Object(const Object& other);
+    Object& operator=(const Object& other);
+    Object(Object&& other) noexcept = default;
+    Object& operator=(Object&& other) noexcept = default;
+    virtual ~Object() = default;
+
+    Version version() const noexcept { return version_; }
+    std::uint16_t length() const noexcept;
+    bool valid() const noexcept { return static_cast<bool>(handle_); }
+
+protected:
+    void adopt(of_object_t* raw, Version version);
+    of_object_t* raw_handle() noexcept { return handle_.get(); }
+    const of_object_t* raw_handle() const noexcept { return handle_.get(); }
+    Buffer to_buffer() const;
+
+    Version version_{Version::${default_version_name}};
+    ObjectHandle handle_{};
+};
+
+class Message : public Object {
+public:
+    using Object::Object;
+
+    std::uint32_t xid() const;
+    void set_xid(std::uint32_t xid);
+    Buffer encode() const;
+};
+
+} // namespace ${namespace}

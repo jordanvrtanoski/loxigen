@@ -1,0 +1,154 @@
+#include "ofp/instructions.hpp"
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+Instruction::Instruction(of_object_t* raw, Version version) {
+    adopt(raw, version);
+}
+
+of_instruction_t* Instruction::mutable_raw() noexcept {
+    return reinterpret_cast<of_instruction_t*>(raw_handle());
+}
+
+const of_instruction_t* Instruction::raw() const noexcept {
+    return reinterpret_cast<const of_instruction_t*>(raw_handle());
+}
+
+<?py if instructions: ?>
+<?py for inst in instructions: ?>
+${inst.cpp_name}::${inst.cpp_name}(Version version)
+    : Instruction(version) {
+    adopt(${inst.c_new}(detail::to_of_version(version)), version);
+}
+
+${inst.cpp_name}::${inst.cpp_name}(of_object_t* raw, Version version)
+    : Instruction(raw, version) {}
+
+<?py accessible_fields = [field for field in inst.fields if field.has_accessor] ?>
+<?py if accessible_fields: ?>
+<?py     for field in accessible_fields: ?>
+${field.cpp_type} ${inst.cpp_name}::${field.cpp_name}() const {
+    auto* handle = reinterpret_cast<${inst.c_typedef}*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("${inst.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+    ${field.cpp_type} value(version());
+    detail::check_status(${field.c_getter}(handle, value.mutable_raw()), "${field.c_getter} failed");
+    return value;
+<?py         elif field.kind == "action_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "instruction_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         else: ?>
+    ${field.cpp_type} value{};
+<?py             getter_accessor = field.getter_accessor or "&value" ?>
+    detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+    return value;
+<?py         #endif ?>
+}
+
+<?py         setter_signature = f"{field.cpp_type} value" ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py             setter_signature = f"const {field.cpp_type}& value" ?>
+<?py         #endif ?>
+void ${inst.cpp_name}::${field.setter_name}(${setter_signature}) {
+    auto* handle = reinterpret_cast<${inst.c_typedef}*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("${inst.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_match_t*>(value.raw())), "${field.c_setter} failed");
+<?py         elif field.kind == "action_list": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw())), "${field.c_setter} failed");
+<?py         elif field.kind == "instruction_list": ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw())), "${field.c_setter} failed");
+<?py         else: ?>
+<?py             setter_argument = field.setter_argument or "value" ?>
+    detail::check_status(${field.c_setter}(handle, ${setter_argument}), "${field.c_setter} failed");
+<?py         #endif ?>
+}
+
+<?py     #endfor ?>
+<?py #endif ?>
+
+${inst.cpp_name} ${inst.cpp_name}::decode(BufferView view) {
+    of_object_t* raw = detail::decode_message(view);
+    detail::ensure_object_id(raw, ${inst.object_id}, "${inst.cpp_name}");
+    auto version = detail::from_of_version(raw->version);
+    return ${inst.cpp_name}(raw, version);
+}
+
+<?py #endfor ?>
+<?py #endif ?>
+
+InstructionList::InstructionList() : InstructionList(${default_version_expr}) {}
+
+InstructionList::InstructionList(Version version) : Object(version) {
+    auto* raw = reinterpret_cast<of_object_t*>(of_list_instruction_new(detail::to_of_version(version)));
+    if (!raw) {
+        detail::throw_null_handle("of_list_instruction_new returned null");
+    }
+    adopt(raw, version);
+}
+
+InstructionList::InstructionList(of_object_t* raw, Version version) {
+    adopt(raw, version);
+}
+
+void InstructionList::append(const Instruction& instruction) {
+    auto* handle = reinterpret_cast<of_list_instruction_t*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("InstructionList handle is null");
+    }
+    auto* element = const_cast<of_object_t*>(reinterpret_cast<const of_object_t*>(instruction.raw()));
+    detail::check_status(of_list_instruction_append(handle, element), "of_list_instruction_append failed");
+}
+
+void InstructionList::append(Instruction&& instruction) {
+    append(static_cast<const Instruction&>(instruction));
+}
+
+of_list_instruction_t* InstructionList::mutable_raw() noexcept {
+    return reinterpret_cast<of_list_instruction_t*>(raw_handle());
+}
+
+const of_list_instruction_t* InstructionList::raw() const noexcept {
+    return reinterpret_cast<const of_list_instruction_t*>(raw_handle());
+}
+
+InstructionList InstructionList::from_raw(of_object_t* raw, Version version) {
+    return InstructionList(raw, version);
+}
+
+std::vector<Instruction> InstructionList::entries() const {
+    std::vector<Instruction> result;
+    auto* handle = const_cast<of_list_instruction_t*>(raw());
+    if (!handle) {
+        return result;
+    }
+
+    of_object_t element;
+    int rv = of_list_instruction_first(handle, &element);
+    while (rv >= 0) {
+        of_object_t* copy = of_object_dup(&element);
+        if (!copy) {
+            throw LociError("of_object_dup failed");
+        }
+        result.emplace_back(copy, version());
+        rv = of_list_instruction_next(handle, &element);
+    }
+    return result;
+}
+
+} // namespace ${namespace}

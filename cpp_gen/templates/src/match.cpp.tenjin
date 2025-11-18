@@ -1,0 +1,45 @@
+#include "ofp/match.hpp"
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+Match::Match() noexcept {
+    init(${default_version_expr});
+}
+
+Match::Match(Version version) noexcept {
+    init(version);
+}
+
+Match::Match(const Match& other) noexcept {
+    match_ = other.match_;
+}
+
+Match& Match::operator=(const Match& other) noexcept {
+    if (this != &other) {
+        match_ = other.match_;
+    }
+    return *this;
+}
+
+Version Match::version() const noexcept {
+    return detail::from_of_version(match_.version);
+}
+
+void Match::set_version(Version version) noexcept {
+    match_.version = detail::to_of_version(version);
+}
+
+void Match::clear_fields() noexcept {
+    auto version = match_.version;
+    std::memset(&match_, 0, sizeof(match_));
+    match_.version = version;
+}
+
+void Match::init(Version version) noexcept {
+    std::memset(&match_, 0, sizeof(match_));
+    match_.version = detail::to_of_version(version);
+}
+
+} // namespace ${namespace}
