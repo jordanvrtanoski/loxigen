@@ -23,12 +23,22 @@ STATIC_TARGETS = (
     ("include/ofp/match.hpp", "include/ofp/match.hpp.tenjin"),
     ("include/ofp/actions.hpp", "include/ofp/actions.hpp.tenjin"),
     ("include/ofp/instructions.hpp", "include/ofp/instructions.hpp.tenjin"),
+    ("include/ofp/bsn_tlv.hpp", "include/ofp/bsn_tlv.hpp.tenjin"),
+    ("include/ofp/table_feature_props.hpp", "include/ofp/table_feature_props.hpp.tenjin"),
+    ("include/ofp/action_ids.hpp", "include/ofp/action_ids.hpp.tenjin"),
+    ("include/ofp/experimenter.hpp", "include/ofp/experimenter.hpp.tenjin"),
     ("src/base.cpp", "src/base.cpp.tenjin"),
     ("src/messages.cpp", "src/messages.cpp.tenjin"),
     ("src/actions.cpp", "src/actions.cpp.tenjin"),
     ("src/instructions.cpp", "src/instructions.cpp.tenjin"),
+    ("src/bsn_tlv.cpp", "src/bsn_tlv.cpp.tenjin"),
+    ("src/table_feature_props.cpp", "src/table_feature_props.cpp.tenjin"),
+    ("src/action_ids.cpp", "src/action_ids.cpp.tenjin"),
     ("src/match.cpp", "src/match.cpp.tenjin"),
     ("tests/basic_smoke.cpp", "tests/basic_smoke.cpp.tenjin"),
+    ("tests/match_tests.cpp", "tests/match_tests.cpp.tenjin"),
+    ("tests/action_tests.cpp", "tests/action_tests.cpp.tenjin"),
+    ("tests/bsn_tlv_tests.cpp", "tests/bsn_tlv_tests.cpp.tenjin"),
 )
 
 

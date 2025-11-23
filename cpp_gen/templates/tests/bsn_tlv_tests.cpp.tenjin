@@ -1,0 +1,116 @@
+#include "ofp/bsn_tlv.hpp"
+
+#include <iostream>
+#include <cassert>
+
+using namespace ${namespace};
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+#define TEST(name) \
+    do { \
+        std::cout << "  Running: " << #name << "... "; \
+        name(); \
+        std::cout << "PASSED" << std::endl; \
+    } while(0)
+
+#define ASSERT_EQ(a, b) \
+    do { \
+        auto _a = (a); \
+        auto _b = (b); \
+        if (!(_a == _b)) { \
+            std::cerr << "FAILED: " << #a << " == " << #b << std::endl; \
+            std::abort(); \
+        } \
+    } while(0)
+
+#define ASSERT_TRUE(expr) \
+    do { \
+        if (!(expr)) { \
+            std::cerr << "FAILED: " << #expr << " is not true" << std::endl; \
+            std::abort(); \
+        } \
+    } while(0)
+
+<?py if bsn_tlvs: ?>
+// Test BsnTlvList creation and append
+void test_bsn_tlv_list_basic() {
+    BsnTlvList list(Version::v1_4);
+    ASSERT_EQ(list.version(), Version::v1_4);
+
+    // List should be empty initially
+    auto entries = list.entries();
+    ASSERT_EQ(entries.size(), 0u);
+}
+
+<?py     # Find a simple BSN TLV for testing ?>
+<?py     test_tlv = None ?>
+<?py     for tlv in bsn_tlvs: ?>
+<?py         if not tlv.fields or len([f for f in tlv.fields if f.has_accessor]) <= 2: ?>
+<?py             test_tlv = tlv ?>
+<?py             break ?>
+<?py         #endif ?>
+<?py     #endfor ?>
+
+<?py     if test_tlv: ?>
+// Test ${test_tlv.cpp_name} creation
+void test_${test_tlv.cpp_name.lower()}() {
+    ${test_tlv.cpp_name} tlv(Version::v1_4);
+    ASSERT_EQ(tlv.version(), Version::v1_4);
+
+    // Encode and decode
+    auto buffer = tlv.encode();
+    ASSERT_TRUE(buffer.size() > 0);
+
+    auto decoded = ${test_tlv.cpp_name}::decode(buffer);
+    ASSERT_EQ(decoded.version(), Version::v1_4);
+}
+
+// Test BsnTlvList append and iteration
+void test_bsn_tlv_list_append() {
+    BsnTlvList list(Version::v1_4);
+
+    // Create and append TLV
+    ${test_tlv.cpp_name} tlv1(Version::v1_4);
+    ${test_tlv.cpp_name} tlv2(Version::v1_4);
+
+    list.append(tlv1);
+    list.append(tlv2);
+
+    // Check entries
+    auto entries = list.entries();
+    ASSERT_EQ(entries.size(), 2u);
+}
+
+// Test BsnTlvList emplace
+void test_bsn_tlv_list_emplace() {
+    BsnTlvList list(Version::v1_4);
+
+    // Emplace creates TLV directly in list
+    auto tlv = list.emplace<${test_tlv.cpp_name}>();
+    ASSERT_EQ(tlv.version(), Version::v1_4);
+
+    auto entries = list.entries();
+    ASSERT_EQ(entries.size(), 1u);
+}
+<?py     #endif ?>
+
+int main() {
+    std::cout << "Running BSN TLV Tests..." << std::endl;
+
+    TEST(test_bsn_tlv_list_basic);
+<?py     if test_tlv: ?>
+    TEST(test_${test_tlv.cpp_name.lower()});
+    TEST(test_bsn_tlv_list_append);
+    TEST(test_bsn_tlv_list_emplace);
+<?py     #endif ?>
+
+    std::cout << std::endl << "All BSN TLV tests passed!" << std::endl;
+    return 0;
+}
+<?py else: ?>
+int main() {
+    std::cout << "BSN TLV Tests: No BSN TLVs available for this configuration" << std::endl;
+    return 0;
+}
+<?py #endif ?>

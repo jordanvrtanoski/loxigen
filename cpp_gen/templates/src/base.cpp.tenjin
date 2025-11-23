@@ -16,20 +16,16 @@ of_version_t to_of_version(Version version) noexcept {
 
 Version from_of_version(of_version_t version) {
     switch (version) {
-    case OF_VERSION_1_0:
-        return Version::v1_0;
-    case OF_VERSION_1_1:
-        return Version::v1_1;
-    case OF_VERSION_1_2:
-        return Version::v1_2;
-    case OF_VERSION_1_3:
-        return Version::v1_3;
-    case OF_VERSION_1_4:
-        return Version::v1_4;
-    case OF_VERSION_1_5:
-        return Version::v1_5;
+<?py if versions: ?>
+<?py     for version in versions: ?>
+    case ${version.wire}:
+        return Version::${version.enum_name};
+<?py     #endfor ?>
+<?py #endif ?>
     default:
-        throw LociError("Unsupported OpenFlow version in decoded message");
+        throw LociError(
+            std::string("Unsupported OpenFlow version in decoded message: ") +
+            std::to_string(static_cast<int>(version)));
     }
 }
 
@@ -161,7 +157,7 @@ Buffer Object::to_buffer() const {
 }
 
 std::uint32_t Message::xid() const {
-    auto* raw = raw_handle();
+    auto* raw = const_cast<of_object_t*>(raw_handle());
     if (!raw) {
         detail::throw_null_handle("Message handle is null");
     }
@@ -171,7 +167,7 @@ std::uint32_t Message::xid() const {
 }
 
 void Message::set_xid(std::uint32_t xid) {
-    auto* raw = raw_handle();
+    auto* raw = const_cast<of_object_t*>(raw_handle());
     if (!raw) {
         detail::throw_null_handle("Message handle is null");
     }

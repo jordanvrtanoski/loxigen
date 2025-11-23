@@ -12,12 +12,61 @@ extern "C" {
 #include <loci/loci.h>
 }
 
+// Undefine LOCI macros that conflict with C++ enum names
+<?py if enums: ?>
+<?py     for enum in enums: ?>
+<?py         for entry in enum.entries: ?>
+#ifdef ${entry.cpp_name}
+#undef ${entry.cpp_name}
+#endif
+<?py         #endfor ?>
+<?py     #endfor ?>
+<?py #endif ?>
+
 namespace ${namespace} {
 
+// Base exception for all LOCI-related errors
 class LociError : public std::runtime_error {
 public:
     explicit LociError(const char* what_arg);
     explicit LociError(const std::string& what_arg);
+};
+
+// Specific exception types for different error conditions
+
+// Thrown when message encoding fails
+class EncodingError : public LociError {
+public:
+    explicit EncodingError(const char* what_arg) : LociError(what_arg) {}
+    explicit EncodingError(const std::string& what_arg) : LociError(what_arg) {}
+};
+
+// Thrown when message decoding fails (invalid wire format)
+class DecodingError : public LociError {
+public:
+    explicit DecodingError(const char* what_arg) : LociError(what_arg) {}
+    explicit DecodingError(const std::string& what_arg) : LociError(what_arg) {}
+};
+
+// Thrown when an unsupported or invalid version is used
+class InvalidVersionError : public LociError {
+public:
+    explicit InvalidVersionError(const char* what_arg) : LociError(what_arg) {}
+    explicit InvalidVersionError(const std::string& what_arg) : LociError(what_arg) {}
+};
+
+// Thrown when a LOCI object handle is null or invalid
+class NullHandleError : public LociError {
+public:
+    explicit NullHandleError(const char* what_arg) : LociError(what_arg) {}
+    explicit NullHandleError(const std::string& what_arg) : LociError(what_arg) {}
+};
+
+// Thrown for internal LOCI library errors
+class LociInternalError : public LociError {
+public:
+    explicit LociInternalError(const char* what_arg) : LociError(what_arg) {}
+    explicit LociInternalError(const std::string& what_arg) : LociError(what_arg) {}
 };
 
 <?py default_version_name = default_version.enum_name if default_version else "v0_0" ?>
@@ -33,15 +82,6 @@ enum class Version : std::uint8_t {
     ${default_version_name} = 0x01,
 };
 <?py #endif ?>
-
-namespace detail {
-of_version_t to_of_version(Version version) noexcept;
-Version from_of_version(of_version_t version);
-of_object_t* decode_message(BufferView view);
-void check_status(int status, const char* action);
-[[noreturn]] void throw_null_handle(const char* context);
-void ensure_object_id(of_object_t* obj, of_object_id_t expected, const char* type_name);
-} // namespace detail
 
 class BufferView {
 public:
@@ -80,6 +120,15 @@ public:
 private:
     std::vector<std::uint8_t> storage_{};
 };
+
+namespace detail {
+of_version_t to_of_version(Version version) noexcept;
+Version from_of_version(of_version_t version);
+of_object_t* decode_message(BufferView view);
+void check_status(int status, const char* action);
+[[noreturn]] void throw_null_handle(const char* context);
+void ensure_object_id(of_object_t* obj, of_object_id_t expected, const char* type_name);
+} // namespace detail
 
 class ObjectHandle {
 public:

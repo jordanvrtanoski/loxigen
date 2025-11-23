@@ -17,11 +17,11 @@ namespace ${namespace} {
 class Instruction : public Object {
 public:
     using Object::Object;
+    Instruction(of_object_t* raw, Version version);
 
     Buffer encode() const { return to_buffer(); }
 
 protected:
-    Instruction(of_object_t* raw, Version version);
     of_instruction_t* mutable_raw() noexcept;
     const of_instruction_t* raw() const noexcept;
 
@@ -41,7 +41,7 @@ public:
 <?py         for field in accessible_fields: ?>
     ${field.cpp_type} ${field.cpp_name}() const;
 <?py             setter_param = f"{field.cpp_type} value" ?>
-<?py             if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py             if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
 <?py                 setter_param = f"const {field.cpp_type}& value" ?>
 <?py             #endif ?>
     void ${field.setter_name}(${setter_param});

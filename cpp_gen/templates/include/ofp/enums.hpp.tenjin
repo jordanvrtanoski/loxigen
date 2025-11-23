@@ -24,9 +24,13 @@ constexpr ${enum.underlying} to_value(${enum.cpp_name} value) noexcept {
 
 inline const char* to_string(${enum.cpp_name} value) noexcept {
     switch (value) {
+<?py seen_values = set() ?>
 <?py for entry in enum.entries: ?>
+<?py     if entry.value not in seen_values: ?>
+<?py         seen_values.add(entry.value) ?>
     case ${enum.cpp_name}::${entry.cpp_name}:
         return "${entry.cpp_name}";
+<?py     #endif ?>
 <?py #endfor ?>
     default:
         return "<unknown>";
@@ -35,9 +39,13 @@ inline const char* to_string(${enum.cpp_name} value) noexcept {
 
 inline std::optional<${enum.cpp_name}> try_parse_${enum.cpp_name}(${enum.underlying} raw) noexcept {
     switch (raw) {
+<?py seen_parse_values = set() ?>
 <?py for entry in enum.entries: ?>
+<?py     if entry.value not in seen_parse_values: ?>
+<?py         seen_parse_values.add(entry.value) ?>
     case ${entry.value}:
         return ${enum.cpp_name}::${entry.cpp_name};
+<?py     #endif ?>
 <?py #endfor ?>
     default:
         return std::nullopt;

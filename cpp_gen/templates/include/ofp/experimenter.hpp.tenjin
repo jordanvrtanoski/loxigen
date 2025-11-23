@@ -1,0 +1,131 @@
+#pragma once
+
+#include "ofp/builders.hpp"
+#include "ofp/types.hpp"
+
+namespace ${namespace} {
+namespace experimenters {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+<?py if not experimenter_vendors: ?>
+// No vendor-specific experimenter helpers available for the selected versions.
+<?py else: ?>
+<?py for vendor in experimenter_vendors: ?>
+namespace ${vendor.name} {
+
+<?py     for helper in vendor.messages: ?>
+<?py         message = helper.message ?>
+<?py         params = [] ?>
+<?py         call_args = [] ?>
+<?py         for param in message.builder_params: ?>
+<?py             if helper.inject_experimenter and param.field.name in experimenter_field_names: ?>
+<?py                 if param.field.name == "experimenter": ?>
+<?py                     call_args.append(str(vendor.experimenter_id)) ?>
+<?py                     continue ?>
+<?py                 #endif ?>
+<?py             #endif ?>
+<?py             param_type = param.cpp_type ?>
+<?py             default_suffix = "" ?>
+<?py             if param.field.kind == "octets": ?>
+<?py                 default_suffix = f" = {param.field.cpp_type}{{}}" ?>
+<?py             #endif ?>
+<?py             params.append(f"{param_type} {param.name}{default_suffix}") ?>
+<?py             call_args.append(param.name) ?>
+<?py         #endfor ?>
+<?py         params.append(f"Version version = {default_version_expr}") ?>
+<?py         call_args.append("version") ?>
+inline ${message.cpp_name} ${message.builder_name}(${", ".join(params)}) {
+    return builders::make_${message.builder_name}(${", ".join(call_args)});
+}
+
+<?py     #endfor ?>
+<?py     if vendor.actions: ?>
+namespace actions {
+
+<?py         for action in vendor.actions: ?>
+<?py             accessible_fields = [field for field in action.fields if field.has_accessor] ?>
+<?py             params = [] ?>
+<?py             call_args = [] ?>
+<?py             for field in accessible_fields: ?>
+<?py                 param_type = field.cpp_type ?>
+<?py                 if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
+<?py                     param_type = f"const {param_type}&" ?>
+<?py                 #endif ?>
+<?py                 default_suffix = "" ?>
+<?py                 if field.kind == "octets": ?>
+<?py                     default_suffix = f" = {field.cpp_type}{{}}" ?>
+<?py                 #endif ?>
+<?py                 params.append(f"{param_type} {field.cpp_name}{default_suffix}") ?>
+<?py                 call_args.append(field.cpp_name) ?>
+<?py             #endfor ?>
+<?py             params.append(f"Version version = {default_version_expr}") ?>
+<?py             call_args.append("version") ?>
+inline ${action.cpp_name} ${action.builder_name}(${", ".join(params)}) {
+<?py             if accessible_fields: ?>
+<?py                 if action.helper: ?>
+<?py                     namespace_path = "::".join(action.helper.namespaces) ?>
+<?py                     builder_path = f"builders::actions::{namespace_path}::" if namespace_path else "builders::actions::" ?>
+<?py                     builder_func = f"make_{action.helper.leaf}" ?>
+<?py                 else: ?>
+<?py                     builder_path = "builders::actions::" ?>
+<?py                     builder_func = f"make_{action.builder_name}" ?>
+<?py                 #endif ?>
+    return ${builder_path}${builder_func}(${", ".join(call_args)});
+<?py             else: ?>
+    // No accessible fields, construct directly
+    return ${action.cpp_name}(version);
+<?py             #endif ?>
+}
+
+<?py         #endfor ?>
+} // namespace actions
+<?py     #endif ?>
+
+<?py     if vendor.instructions: ?>
+namespace instructions {
+
+<?py         for inst in vendor.instructions: ?>
+<?py             accessible_fields = [field for field in inst.fields if field.has_accessor] ?>
+<?py             params = [] ?>
+<?py             call_args = [] ?>
+<?py             for field in accessible_fields: ?>
+<?py                 param_type = field.cpp_type ?>
+<?py                 if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
+<?py                     param_type = f"const {param_type}&" ?>
+<?py                 #endif ?>
+<?py                 default_suffix = "" ?>
+<?py                 if field.kind == "octets": ?>
+<?py                     default_suffix = f" = {field.cpp_type}{{}}" ?>
+<?py                 #endif ?>
+<?py                 params.append(f"{param_type} {field.cpp_name}{default_suffix}") ?>
+<?py                 call_args.append(field.cpp_name) ?>
+<?py             #endfor ?>
+<?py             params.append(f"Version version = {default_version_expr}") ?>
+<?py             call_args.append("version") ?>
+inline ${inst.cpp_name} ${inst.builder_name}(${", ".join(params)}) {
+<?py             if accessible_fields: ?>
+<?py                 if inst.helper: ?>
+<?py                     namespace_path = "::".join(inst.helper.namespaces) ?>
+<?py                     builder_path = f"builders::instructions::{namespace_path}::" if namespace_path else "builders::instructions::" ?>
+<?py                     builder_func = f"make_{inst.helper.leaf}" ?>
+<?py                 else: ?>
+<?py                     builder_path = "builders::instructions::" ?>
+<?py                     builder_func = f"make_{inst.builder_name}" ?>
+<?py                 #endif ?>
+    return ${builder_path}${builder_func}(${", ".join(call_args)});
+<?py             else: ?>
+    // No accessible fields, construct directly
+    return ${inst.cpp_name}(version);
+<?py             #endif ?>
+}
+
+<?py         #endfor ?>
+} // namespace instructions
+<?py     #endif ?>
+} // namespace ${vendor.name}
+
+<?py #endfor ?>
+<?py #endif ?>
+
+} // namespace experimenters
+} // namespace ${namespace}

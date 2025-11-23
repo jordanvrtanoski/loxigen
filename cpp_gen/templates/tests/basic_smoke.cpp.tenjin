@@ -1,6 +1,7 @@
 #include "ofp/base.hpp"
 #include "ofp/actions.hpp"
 #include "ofp/builders.hpp"
+#include "ofp/experimenter.hpp"
 #include "ofp/instructions.hpp"
 #include "ofp/messages.hpp"
 
@@ -11,15 +12,18 @@ int main() {
     ${namespace}::Object base_obj{${default_version_expr}};
     assert(base_obj.version() == ${default_version_expr});
     assert(!base_obj.valid());
-<?py if messages: ?>
-    auto msg = ${namespace}::builders::make_${messages[0].builder_name}(${default_version_expr});
-<?py     accessible_fields = [field for field in messages[0].fields if field.has_accessor] ?>
+<?py # Find first non-virtual message that can be decoded ?>
+<?py non_virtual_messages = [m for m in messages if not m.virtual] ?>
+<?py if non_virtual_messages: ?>
+<?py     test_msg = non_virtual_messages[0] ?>
+    auto msg = ${namespace}::builders::make_${test_msg.builder_name}(${default_version_expr});
+<?py     accessible_fields = [field for field in test_msg.fields if field.has_accessor] ?>
 <?py     if accessible_fields: ?>
     auto field_value = ${accessible_fields[0].cpp_type}{};
     msg.${accessible_fields[0].setter_name}(field_value);
 <?py     #endif ?>
     auto encoded = msg.encode();
-    auto decoded = ${namespace}::${messages[0].cpp_name}::decode(
+    auto decoded = ${namespace}::${test_msg.cpp_name}::decode(
         ${namespace}::BufferView(encoded.data(), encoded.size()));
 <?py     if accessible_fields: ?>
     (void)decoded.${accessible_fields[0].cpp_name}();
@@ -28,15 +32,48 @@ int main() {
 <?py     #endif ?>
 <?py #endif ?>
 
+    auto exp_msg = ${namespace}::builders::make_experimenter(${default_version_expr});
+    (void)exp_msg.length();
+
+    auto nicira_msg = ${namespace}::experimenters::nicira::experimenter(${default_version_expr});
+    (void)nicira_msg.length();
+
+    // nicira_controller_role_request is only valid for OpenFlow 1.0
+    auto nicira_role = ${namespace}::experimenters::nicira::nicira_controller_role_request(
+        ${namespace}::OfpNiciraControllerRole::NX_ROLE_MASTER,
+        ${namespace}::Version::v1_0);
+    assert(nicira_role.role() == ${namespace}::OfpNiciraControllerRole::NX_ROLE_MASTER);
+    nicira_role.setRole(${namespace}::OfpNiciraControllerRole::NX_ROLE_SLAVE);
+    assert(nicira_role.role() == ${namespace}::OfpNiciraControllerRole::NX_ROLE_SLAVE);
+
+    auto gentable_checksum = ${namespace}::Checksum128{0xdeadbeefULL, 0xcafebabeULL};
+    ${namespace}::BsnTlvList gentable_key(${default_version_expr});
+    ${namespace}::BsnTlvList gentable_value(${default_version_expr});
+    auto gentable_add = ${namespace}::experimenters::bsn::bsn_gentable_entry_add(
+        7,
+        gentable_checksum,
+        gentable_key,
+        gentable_value,
+        ${default_version_expr});
+    assert(gentable_add.tableId() == 7);
+
+    // Action tests use OpenFlow 1.0 since set_nw_dst is only available in 1.0/1.1
     ${namespace}::ActionList actions;
-    auto set_nw = ${namespace}::builders::actions::set_nw_dst(0x0a000001);
+    auto set_nw = ${namespace}::builders::actions::make_set_nw_dst(0x0a000001, ${namespace}::Version::v1_0);
     actions.append(set_nw);
     (void)set_nw.nwAddr();
     auto action_snapshot = actions.entries();
     assert(!action_snapshot.empty());
 
+    auto custom_exp = ${namespace}::builders::actions::make_experimenter(${namespace}::Version::v1_0);
+    actions.append(custom_exp);
+
+    auto bsn_mirror = ${namespace}::experimenters::bsn::actions::action_bsn_mirror(1, 2, 0, ${namespace}::Version::v1_0);
+    actions.append(bsn_mirror);
+
+    // Instruction tests use OpenFlow 1.1+ since instructions were added in 1.1
     ${namespace}::InstructionList instructions;
-    auto apply_actions = ${namespace}::builders::instructions::apply_actions(actions);
+    auto apply_actions = ${namespace}::builders::instructions::make_apply_actions(actions, ${namespace}::Version::v1_1);
     instructions.append(apply_actions);
     auto inst_snapshot = instructions.entries();
     assert(!inst_snapshot.empty());

@@ -1,0 +1,98 @@
+#pragma once
+
+#include "ofp/base.hpp"
+#include "ofp/types.hpp"
+
+#include <type_traits>
+#include <vector>
+
+<?py for include in action_id_includes: ?>
+#include ${include}
+<?py #endfor ?>
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+class ActionId : public Object {
+public:
+    using Object::Object;
+    ActionId(of_object_t* raw, Version version);
+
+    Buffer encode() const { return to_buffer(); }
+
+protected:
+    of_action_id_t* mutable_raw() noexcept;
+    const of_action_id_t* raw() const noexcept;
+
+    friend class ActionIdList;
+};
+
+<?py if not action_ids: ?>
+// No action ID classes available for the selected versions yet.
+<?py else: ?>
+<?py for aid in action_ids: ?>
+class ${aid.cpp_name} : public ActionId {
+public:
+    explicit ${aid.cpp_name}(Version version = ${default_version_expr});
+
+<?py     accessible_fields = [field for field in aid.fields if field.has_accessor] ?>
+<?py     if accessible_fields: ?>
+<?py         for field in accessible_fields: ?>
+    ${field.cpp_type} ${field.cpp_name}() const;
+<?py             setter_param = f"{field.cpp_type} value" ?>
+<?py             if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
+<?py                 setter_param = f"const {field.cpp_type}& value" ?>
+<?py             #endif ?>
+    void ${field.setter_name}(${setter_param});
+
+<?py         #endfor ?>
+<?py     else: ?>
+    // No direct field accessors are available yet for this action ID.
+<?py     #endif ?>
+
+    static ${aid.cpp_name} decode(BufferView view);
+    static ${aid.cpp_name} decode(const Buffer& buffer) {
+        return decode(BufferView(buffer.data(), buffer.size()));
+    }
+
+private:
+    ${aid.cpp_name}(of_object_t* raw, Version version);
+};
+
+<?py #endfor ?>
+<?py #endif ?>
+
+class ActionIdList : public Object {
+public:
+    ActionIdList();
+    explicit ActionIdList(Version version);
+
+    void append(const ActionId& aid);
+    void append(ActionId&& aid);
+
+    template <typename ActionIdT>
+    ActionIdT emplace() {
+        static_assert(std::is_base_of_v<ActionId, ActionIdT>, "ActionIdT must derive from ActionId");
+        ActionIdT aid(version());
+        append(aid);
+        return aid;
+    }
+
+    Buffer encode() const { return to_buffer(); }
+
+    // Access raw LOCI handle
+    of_list_action_id_t* mutable_raw() noexcept;
+    const of_list_action_id_t* raw() const noexcept;
+
+    // Construct from raw LOCI handle (for getters that return lists)
+    static ActionIdList from_raw(of_object_t* raw, Version version);
+
+    // Get all entries as a vector (for iteration)
+    std::vector<ActionId> entries() const;
+
+private:
+    ActionIdList(of_object_t* raw, Version version);
+};
+
+} // namespace ${namespace}

@@ -1,0 +1,250 @@
+#include "ofp/action_ids.hpp"
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+ActionId::ActionId(of_object_t* raw, Version version) {
+    adopt(raw, version);
+}
+
+of_action_id_t* ActionId::mutable_raw() noexcept {
+    return reinterpret_cast<of_action_id_t*>(raw_handle());
+}
+
+const of_action_id_t* ActionId::raw() const noexcept {
+    return reinterpret_cast<const of_action_id_t*>(raw_handle());
+}
+
+<?py if action_ids: ?>
+<?py for aid in action_ids: ?>
+${aid.cpp_name}::${aid.cpp_name}(Version version)
+    : ActionId(version) {
+    adopt(${aid.c_new}(detail::to_of_version(version)), version);
+}
+
+${aid.cpp_name}::${aid.cpp_name}(of_object_t* raw, Version version)
+    : ActionId(raw, version) {}
+
+<?py accessible_fields = [field for field in aid.fields if field.has_accessor] ?>
+<?py if accessible_fields: ?>
+<?py     for field in accessible_fields: ?>
+${field.cpp_type} ${aid.cpp_name}::${field.cpp_name}() const {
+    auto* handle = reinterpret_cast<${aid.c_typedef}*>(const_cast<of_object_t*>(raw_handle()));
+    if (!handle) {
+        detail::throw_null_handle("${aid.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+    ${field.cpp_type} value(version());
+    detail::check_status(${field.c_getter}(handle, value.mutable_raw()), "${field.c_getter} failed");
+    return value;
+<?py         elif field.kind == "bsn_tlv_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "action_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "instruction_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "table_feature_prop_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "action_id_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.is_enum: ?>
+<?py             raw_type = field.getter_param_type or "std::uint32_t" ?>
+    ${raw_type} raw{};
+<?py             if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, &raw);
+<?py             else: ?>
+    detail::check_status(${field.c_getter}(handle, &raw), "${field.c_getter} failed");
+<?py             #endif ?>
+    return static_cast<${field.cpp_type}>(raw);
+<?py         elif field.kind == "octets": ?>
+<?py             if field.getter_returns_pointer: ?>
+    // TODO: ${field.c_getter} returns a pointer, but C++ type is Octets - type mismatch
+    // This field should probably be a list type instead
+    return ${field.cpp_type}{};
+<?py             else: ?>
+    ${field.cpp_type} value;
+<?py                 getter_accessor = field.getter_accessor or "value.mutable_raw_for_get()" ?>
+<?py                 if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, ${getter_accessor});
+<?py                 else: ?>
+    detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+<?py                 #endif ?>
+    value.sync_from_raw();
+    return value;
+<?py             #endif ?>
+<?py         else: ?>
+    ${field.cpp_type} value{};
+<?py             getter_accessor = field.getter_accessor or "&value" ?>
+<?py             if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, ${getter_accessor});
+<?py             else: ?>
+    detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+<?py             #endif ?>
+    return value;
+<?py         #endif ?>
+}
+
+<?py         setter_signature = f"{field.cpp_type} value" ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
+<?py             setter_signature = f"const {field.cpp_type}& value" ?>
+<?py         #endif ?>
+void ${aid.cpp_name}::${field.setter_name}(${setter_signature}) {
+    auto* handle = reinterpret_cast<${aid.c_typedef}*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("${aid.cpp_name} handle is null");
+    }
+<?py         if field.kind == "match": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_match_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_match_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "bsn_tlv_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_bsn_tlv_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_bsn_tlv_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "action_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "instruction_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "table_feature_prop_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_table_feature_prop_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_table_feature_prop_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "action_id_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_action_id_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_id_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.is_enum: ?>
+<?py             raw_type = field.getter_param_type or "std::uint32_t" ?>
+    ${raw_type} raw_value = static_cast<${raw_type}>(value);
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, raw_value);
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, raw_value), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "octets": ?>
+<?py             setter_argument = field.setter_argument or "const_cast<of_octets_t*>(value.raw())" ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, ${setter_argument});
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, ${setter_argument}), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         else: ?>
+<?py             setter_argument = field.setter_argument or "value" ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, ${setter_argument});
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, ${setter_argument}), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         #endif ?>
+}
+
+<?py     #endfor ?>
+<?py #endif ?>
+
+${aid.cpp_name} ${aid.cpp_name}::decode(BufferView view) {
+    of_object_t* raw = detail::decode_message(view);
+    detail::ensure_object_id(raw, ${aid.object_id}, "${aid.cpp_name}");
+    auto version = detail::from_of_version(raw->version);
+    return ${aid.cpp_name}(raw, version);
+}
+
+<?py #endfor ?>
+<?py #endif ?>
+
+ActionIdList::ActionIdList() : ActionIdList(${default_version_expr}) {}
+
+ActionIdList::ActionIdList(Version version) : Object(version) {
+    auto* raw = reinterpret_cast<of_object_t*>(of_list_action_id_new(detail::to_of_version(version)));
+    if (!raw) {
+        detail::throw_null_handle("of_list_action_id_new returned null");
+    }
+    adopt(raw, version);
+}
+
+ActionIdList::ActionIdList(of_object_t* raw, Version version) {
+    adopt(raw, version);
+}
+
+void ActionIdList::append(const ActionId& aid) {
+    auto* handle = reinterpret_cast<of_list_action_id_t*>(raw_handle());
+    if (!handle) {
+        detail::throw_null_handle("ActionIdList handle is null");
+    }
+    auto* element = const_cast<of_object_t*>(reinterpret_cast<const of_object_t*>(aid.raw()));
+    detail::check_status(of_list_action_id_append(handle, element), "of_list_action_id_append failed");
+}
+
+void ActionIdList::append(ActionId&& aid) {
+    append(static_cast<const ActionId&>(aid));
+}
+
+of_list_action_id_t* ActionIdList::mutable_raw() noexcept {
+    return reinterpret_cast<of_list_action_id_t*>(raw_handle());
+}
+
+const of_list_action_id_t* ActionIdList::raw() const noexcept {
+    return reinterpret_cast<const of_list_action_id_t*>(raw_handle());
+}
+
+ActionIdList ActionIdList::from_raw(of_object_t* raw, Version version) {
+    return ActionIdList(raw, version);
+}
+
+std::vector<ActionId> ActionIdList::entries() const {
+    std::vector<ActionId> result;
+    auto* handle = const_cast<of_list_action_id_t*>(raw());
+    if (!handle) {
+        return result;
+    }
+
+    of_object_t element;
+    int rv = of_list_action_id_first(handle, &element);
+    while (rv >= 0) {
+        of_object_t* copy = of_object_dup(&element);
+        if (!copy) {
+            throw LociError("of_object_dup failed");
+        }
+        result.emplace_back(copy, version());
+        rv = of_list_action_id_next(handle, &element);
+    }
+    return result;
+}
+
+} // namespace ${namespace}

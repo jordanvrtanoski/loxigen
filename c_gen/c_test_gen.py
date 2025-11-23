@@ -225,7 +225,11 @@ int
 of_octets_populate(of_octets_t *octets, int value)
 {
     if (octets_pop_style < 0) {
-        octets->bytes = (value * OCTETS_MULTIPLIER) % OCTETS_MAX_VALUE;
+        /* Calculate initial length, then round up to 8-byte alignment.
+         * OpenFlow requires actions to be 8-byte aligned, and octets
+         * data contributes to the total action length. */
+        int len = (value * OCTETS_MULTIPLIER) % OCTETS_MAX_VALUE;
+        octets->bytes = (len + 7) & ~7;  /* Round up to multiple of 8 */
     } else {
         octets->bytes = octets_pop_style;
     }
@@ -247,7 +251,9 @@ of_octets_check(of_octets_t *octets, int value)
     int len;
 
     if (octets_pop_style < 0) {
-        len =  (value * OCTETS_MULTIPLIER) % OCTETS_MAX_VALUE;
+        /* Must match the 8-byte aligned calculation in of_octets_populate */
+        int raw_len = (value * OCTETS_MULTIPLIER) % OCTETS_MAX_VALUE;
+        len = (raw_len + 7) & ~7;  /* Round up to multiple of 8 */
         TEST_ASSERT(octets->bytes == len);
     } else {
         TEST_ASSERT(octets->bytes == octets_pop_style);

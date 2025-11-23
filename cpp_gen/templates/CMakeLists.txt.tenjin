@@ -1,12 +1,17 @@
 cmake_minimum_required(VERSION 3.20)
-project(ofp_cpp LANGUAGES CXX)
+project(ofp_cpp LANGUAGES C CXX)
+
+file(GLOB LOCI_SOURCES CONFIGURE_DEPENDS "${cmake_source_dir}/../loci/src/*.c")
+<?py cmake_loci_sources = '${LOCI_SOURCES}' ?>
 
 add_library(ofp_cpp
     src/base.cpp
     src/messages.cpp
     src/actions.cpp
     src/instructions.cpp
+    src/bsn_tlv.cpp
     src/match.cpp
+    ${cmake_loci_sources}
 )
 
 add_library(ofp_cpp::ofp_cpp ALIAS ofp_cpp)
@@ -15,19 +20,41 @@ target_include_directories(ofp_cpp
     PUBLIC
         ${cmake_source_dir}/include
         ${cmake_source_dir}/../loci/inc
+    PRIVATE
+        ${cmake_source_dir}/../loci/src
 )
 
 target_compile_features(ofp_cpp PUBLIC cxx_std_20)
 
 enable_testing()
 
+# Basic smoke test
 add_executable(ofp_cpp_tests
     tests/basic_smoke.cpp
 )
-
 target_link_libraries(ofp_cpp_tests PRIVATE ofp_cpp)
-
 add_test(NAME ofp_cpp_smoke COMMAND ofp_cpp_tests)
+
+# Match tests
+add_executable(ofp_match_tests
+    tests/match_tests.cpp
+)
+target_link_libraries(ofp_match_tests PRIVATE ofp_cpp)
+add_test(NAME ofp_match_tests COMMAND ofp_match_tests)
+
+# Action tests
+add_executable(ofp_action_tests
+    tests/action_tests.cpp
+)
+target_link_libraries(ofp_action_tests PRIVATE ofp_cpp)
+add_test(NAME ofp_action_tests COMMAND ofp_action_tests)
+
+# BSN TLV tests
+add_executable(ofp_bsn_tlv_tests
+    tests/bsn_tlv_tests.cpp
+)
+target_link_libraries(ofp_bsn_tlv_tests PRIVATE ofp_cpp)
+add_test(NAME ofp_bsn_tlv_tests COMMAND ofp_bsn_tlv_tests)
 
 install(TARGETS ofp_cpp EXPORT ofp_cppTargets)
 install(DIRECTORY include/ DESTINATION include)

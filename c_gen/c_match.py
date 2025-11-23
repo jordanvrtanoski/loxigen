@@ -192,8 +192,8 @@ static inline void
 of_memmask(void *value, const void *mask, size_t len)
 {
     int i;
-    uint8_t *v = value;
-    const uint8_t *m = mask;
+    uint8_t *v = (uint8_t *)value;
+    const uint8_t *m = (const uint8_t *)mask;
 
     for (i = 0; i < len; i++) {
         v[i] &= m[i];

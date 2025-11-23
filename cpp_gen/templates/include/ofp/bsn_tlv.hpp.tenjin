@@ -1,0 +1,98 @@
+#pragma once
+
+#include "ofp/base.hpp"
+#include "ofp/types.hpp"
+
+#include <type_traits>
+#include <vector>
+
+<?py for include in bsn_tlv_includes: ?>
+#include ${include}
+<?py #endfor ?>
+
+namespace ${namespace} {
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+class BsnTlv : public Object {
+public:
+    using Object::Object;
+    BsnTlv(of_object_t* raw, Version version);
+
+    Buffer encode() const { return to_buffer(); }
+
+protected:
+    of_bsn_tlv_t* mutable_raw() noexcept;
+    const of_bsn_tlv_t* raw() const noexcept;
+
+    friend class BsnTlvList;
+};
+
+<?py if not bsn_tlvs: ?>
+// No BSN TLV classes available for the selected versions yet.
+<?py else: ?>
+<?py for tlv in bsn_tlvs: ?>
+class ${tlv.cpp_name} : public BsnTlv {
+public:
+    explicit ${tlv.cpp_name}(Version version = ${default_version_expr});
+
+<?py     accessible_fields = [field for field in tlv.fields if field.has_accessor] ?>
+<?py     if accessible_fields: ?>
+<?py         for field in accessible_fields: ?>
+    ${field.cpp_type} ${field.cpp_name}() const;
+<?py             setter_param = f"{field.cpp_type} value" ?>
+<?py             if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list"} or field.pass_by_const_ref: ?>
+<?py                 setter_param = f"const {field.cpp_type}& value" ?>
+<?py             #endif ?>
+    void ${field.setter_name}(${setter_param});
+
+<?py         #endfor ?>
+<?py     else: ?>
+    // No direct field accessors are available yet for this BSN TLV.
+<?py     #endif ?>
+
+    static ${tlv.cpp_name} decode(BufferView view);
+    static ${tlv.cpp_name} decode(const Buffer& buffer) {
+        return decode(BufferView(buffer.data(), buffer.size()));
+    }
+
+private:
+    ${tlv.cpp_name}(of_object_t* raw, Version version);
+};
+
+<?py #endfor ?>
+<?py #endif ?>
+
+class BsnTlvList : public Object {
+public:
+    BsnTlvList();
+    explicit BsnTlvList(Version version);
+
+    void append(const BsnTlv& tlv);
+    void append(BsnTlv&& tlv);
+
+    template <typename BsnTlvT>
+    BsnTlvT emplace() {
+        static_assert(std::is_base_of_v<BsnTlv, BsnTlvT>, "BsnTlvT must derive from BsnTlv");
+        BsnTlvT tlv(version());
+        append(tlv);
+        return tlv;
+    }
+
+    Buffer encode() const { return to_buffer(); }
+
+    // Access raw LOCI handle
+    of_list_bsn_tlv_t* mutable_raw() noexcept;
+    const of_list_bsn_tlv_t* raw() const noexcept;
+
+    // Construct from raw LOCI handle (for getters that return lists)
+    static BsnTlvList from_raw(of_object_t* raw, Version version);
+
+    // Get all entries as a vector (for iteration)
+    std::vector<BsnTlv> entries() const;
+
+private:
+    BsnTlvList(of_object_t* raw, Version version);
+};
+
+} // namespace ${namespace}

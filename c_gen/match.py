@@ -133,6 +133,7 @@ match_keys = {
     3: [],
     4: [],
     5: [],
+    6: [],
 }
 
 # Complete list of match keys, sorted by the standard order

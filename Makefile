@@ -123,7 +123,7 @@ wireshark: .loxi_ts.wireshark
 	./loxigen.py --install-dir=${LOXI_OUTPUT_DIR} --lang=wireshark
 	touch $@
 
-cpp: .loxi_ts.cpp
+cpp: c .loxi_ts.cpp
 
 .loxi_ts.cpp: ${LOXI_PY_FILES} ${LOXI_TEMPLATE_FILES} ${INPUT_FILES} ${TEST_DATA}
 	./loxigen.py --install-dir=${LOXI_OUTPUT_DIR} --lang=cpp
@@ -143,6 +143,8 @@ debug:
 	@echo "INPUT_FILES=\"${INPUT_FILES}\""
 
 check-all: check check-c check-py2 check-py3 check-java check-cpp
+
+check-py3-all: check check-c check-py3 check-java check-cpp
 
 check:
 	nosetests3
@@ -169,7 +171,7 @@ check-c: c
 	make -j4 -C ${LOXI_OUTPUT_DIR}/locitest
 	${LOXI_OUTPUT_DIR}/locitest/locitest
 
-check-cpp: cpp
+check-cpp: check-c cpp
 	cmake -S ${LOXI_OUTPUT_DIR}/cpp_loxi -B ${LOXI_OUTPUT_DIR}/cpp_loxi/build
 	cmake --build ${LOXI_OUTPUT_DIR}/cpp_loxi/build
 	ctest --output-on-failure --test-dir ${LOXI_OUTPUT_DIR}/cpp_loxi/build

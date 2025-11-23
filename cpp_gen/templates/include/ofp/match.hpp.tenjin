@@ -1,8 +1,10 @@
 #pragma once
 
 #include "ofp/base.hpp"
+#include "ofp/types.hpp"
 
 #include <cstring>
+#include <optional>
 
 extern "C" {
 #include <loci/of_match.h>
@@ -26,6 +28,7 @@ public:
     void set_version(Version version) noexcept;
     void clear_fields() noexcept;
 
+    // Low-level access for advanced users
     const of_match_fields_t& fields() const noexcept { return match_.fields; }
     of_match_fields_t& fields() noexcept { return match_.fields; }
 
@@ -34,6 +37,199 @@ public:
 
     const of_match_t* raw() const noexcept { return &match_; }
     of_match_t* mutable_raw() noexcept { return &match_; }
+
+    // Port fields
+    PortNumber inPort() const noexcept;
+    void setInPort(PortNumber port) noexcept;
+
+    PortNumber inPhyPort() const noexcept;
+    void setInPhyPort(PortNumber port) noexcept;
+
+    // Metadata
+    std::uint64_t metadata() const noexcept;
+    void setMetadata(std::uint64_t value, std::uint64_t mask = ~0ULL) noexcept;
+    std::uint64_t metadataMask() const noexcept;
+
+    // Ethernet fields
+    MacAddress ethDst() const noexcept;
+    void setEthDst(const MacAddress& addr) noexcept;
+    void setEthDst(const MacAddress& addr, const MacAddress& mask) noexcept;
+    MacAddress ethDstMask() const noexcept;
+
+    MacAddress ethSrc() const noexcept;
+    void setEthSrc(const MacAddress& addr) noexcept;
+    void setEthSrc(const MacAddress& addr, const MacAddress& mask) noexcept;
+    MacAddress ethSrcMask() const noexcept;
+
+    std::uint16_t ethType() const noexcept;
+    void setEthType(std::uint16_t type) noexcept;
+
+    // VLAN fields
+    std::uint16_t vlanVid() const noexcept;
+    void setVlanVid(std::uint16_t vid, std::uint16_t mask = 0xFFFF) noexcept;
+    std::uint16_t vlanVidMask() const noexcept;
+
+    std::uint8_t vlanPcp() const noexcept;
+    void setVlanPcp(std::uint8_t pcp) noexcept;
+
+    // IP common fields
+    std::uint8_t ipDscp() const noexcept;
+    void setIpDscp(std::uint8_t dscp) noexcept;
+
+    std::uint8_t ipEcn() const noexcept;
+    void setIpEcn(std::uint8_t ecn) noexcept;
+
+    std::uint8_t ipProto() const noexcept;
+    void setIpProto(std::uint8_t proto) noexcept;
+
+    // IPv4 fields
+    IPv4Address ipv4Src() const noexcept;
+    void setIpv4Src(IPv4Address addr) noexcept;
+    void setIpv4Src(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address ipv4SrcMask() const noexcept;
+
+    IPv4Address ipv4Dst() const noexcept;
+    void setIpv4Dst(IPv4Address addr) noexcept;
+    void setIpv4Dst(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address ipv4DstMask() const noexcept;
+
+    // IPv6 fields
+    IPv6Address ipv6Src() const noexcept;
+    void setIpv6Src(const IPv6Address& addr) noexcept;
+    void setIpv6Src(const IPv6Address& addr, const IPv6Address& mask) noexcept;
+    IPv6Address ipv6SrcMask() const noexcept;
+
+    IPv6Address ipv6Dst() const noexcept;
+    void setIpv6Dst(const IPv6Address& addr) noexcept;
+    void setIpv6Dst(const IPv6Address& addr, const IPv6Address& mask) noexcept;
+    IPv6Address ipv6DstMask() const noexcept;
+
+    std::uint32_t ipv6Flabel() const noexcept;
+    void setIpv6Flabel(std::uint32_t flabel, std::uint32_t mask = 0xFFFFFFFF) noexcept;
+    std::uint32_t ipv6FlabelMask() const noexcept;
+
+    // TCP fields
+    std::uint16_t tcpSrc() const noexcept;
+    void setTcpSrc(std::uint16_t port) noexcept;
+
+    std::uint16_t tcpDst() const noexcept;
+    void setTcpDst(std::uint16_t port) noexcept;
+
+    // UDP fields
+    std::uint16_t udpSrc() const noexcept;
+    void setUdpSrc(std::uint16_t port) noexcept;
+
+    std::uint16_t udpDst() const noexcept;
+    void setUdpDst(std::uint16_t port) noexcept;
+
+    // SCTP fields
+    std::uint16_t sctpSrc() const noexcept;
+    void setSctpSrc(std::uint16_t port) noexcept;
+
+    std::uint16_t sctpDst() const noexcept;
+    void setSctpDst(std::uint16_t port) noexcept;
+
+    // ICMPv4 fields
+    std::uint8_t icmpv4Type() const noexcept;
+    void setIcmpv4Type(std::uint8_t type) noexcept;
+
+    std::uint8_t icmpv4Code() const noexcept;
+    void setIcmpv4Code(std::uint8_t code) noexcept;
+
+    // ICMPv6 fields
+    std::uint8_t icmpv6Type() const noexcept;
+    void setIcmpv6Type(std::uint8_t type) noexcept;
+
+    std::uint8_t icmpv6Code() const noexcept;
+    void setIcmpv6Code(std::uint8_t code) noexcept;
+
+    // ARP fields
+    std::uint16_t arpOp() const noexcept;
+    void setArpOp(std::uint16_t op) noexcept;
+
+    IPv4Address arpSpa() const noexcept;
+    void setArpSpa(IPv4Address addr) noexcept;
+    void setArpSpa(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address arpSpaMask() const noexcept;
+
+    IPv4Address arpTpa() const noexcept;
+    void setArpTpa(IPv4Address addr) noexcept;
+    void setArpTpa(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address arpTpaMask() const noexcept;
+
+    MacAddress arpSha() const noexcept;
+    void setArpSha(const MacAddress& addr) noexcept;
+    void setArpSha(const MacAddress& addr, const MacAddress& mask) noexcept;
+    MacAddress arpShaMask() const noexcept;
+
+    MacAddress arpTha() const noexcept;
+    void setArpTha(const MacAddress& addr) noexcept;
+    void setArpTha(const MacAddress& addr, const MacAddress& mask) noexcept;
+    MacAddress arpThaMask() const noexcept;
+
+    // MPLS fields
+    std::uint32_t mplsLabel() const noexcept;
+    void setMplsLabel(std::uint32_t label) noexcept;
+
+    std::uint8_t mplsTc() const noexcept;
+    void setMplsTc(std::uint8_t tc) noexcept;
+
+    std::uint8_t mplsBos() const noexcept;
+    void setMplsBos(std::uint8_t bos) noexcept;
+
+    // Tunnel fields
+    std::uint64_t tunnelId() const noexcept;
+    void setTunnelId(std::uint64_t id, std::uint64_t mask = ~0ULL) noexcept;
+    std::uint64_t tunnelIdMask() const noexcept;
+
+    IPv4Address tunnelIpv4Src() const noexcept;
+    void setTunnelIpv4Src(IPv4Address addr) noexcept;
+    void setTunnelIpv4Src(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address tunnelIpv4SrcMask() const noexcept;
+
+    IPv4Address tunnelIpv4Dst() const noexcept;
+    void setTunnelIpv4Dst(IPv4Address addr) noexcept;
+    void setTunnelIpv4Dst(IPv4Address addr, IPv4Address mask) noexcept;
+    IPv4Address tunnelIpv4DstMask() const noexcept;
+
+    // Connection Tracking fields (Nicira extensions)
+    std::uint32_t ctState() const noexcept;
+    void setCtState(std::uint32_t state, std::uint32_t mask = 0xFFFFFFFF) noexcept;
+    std::uint32_t ctStateMask() const noexcept;
+
+    std::uint16_t ctZone() const noexcept;
+    void setCtZone(std::uint16_t zone) noexcept;
+
+    std::uint32_t ctMark() const noexcept;
+    void setCtMark(std::uint32_t mark, std::uint32_t mask = 0xFFFFFFFF) noexcept;
+    std::uint32_t ctMarkMask() const noexcept;
+
+    std::uint8_t ctNwProto() const noexcept;
+    void setCtNwProto(std::uint8_t proto) noexcept;
+
+    std::uint32_t ctNwSrc() const noexcept;
+    void setCtNwSrc(std::uint32_t addr, std::uint32_t mask = 0xFFFFFFFF) noexcept;
+    std::uint32_t ctNwSrcMask() const noexcept;
+
+    std::uint32_t ctNwDst() const noexcept;
+    void setCtNwDst(std::uint32_t addr, std::uint32_t mask = 0xFFFFFFFF) noexcept;
+    std::uint32_t ctNwDstMask() const noexcept;
+
+    IPv6Address ctIpv6Src() const noexcept;
+    void setCtIpv6Src(const IPv6Address& addr) noexcept;
+    void setCtIpv6Src(const IPv6Address& addr, const IPv6Address& mask) noexcept;
+    IPv6Address ctIpv6SrcMask() const noexcept;
+
+    IPv6Address ctIpv6Dst() const noexcept;
+    void setCtIpv6Dst(const IPv6Address& addr) noexcept;
+    void setCtIpv6Dst(const IPv6Address& addr, const IPv6Address& mask) noexcept;
+    IPv6Address ctIpv6DstMask() const noexcept;
+
+    std::uint16_t ctTpSrc() const noexcept;
+    void setCtTpSrc(std::uint16_t port) noexcept;
+
+    std::uint16_t ctTpDst() const noexcept;
+    void setCtTpDst(std::uint16_t port) noexcept;
 
 private:
     void init(Version version) noexcept;

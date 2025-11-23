@@ -30,7 +30,7 @@ ${action.cpp_name}::${action.cpp_name}(of_object_t* raw, Version version)
 <?py if accessible_fields: ?>
 <?py     for field in accessible_fields: ?>
 ${field.cpp_type} ${action.cpp_name}::${field.cpp_name}() const {
-    auto* handle = reinterpret_cast<${action.c_typedef}*>(raw_handle());
+    auto* handle = reinterpret_cast<${action.c_typedef}*>(const_cast<of_object_t*>(raw_handle()));
     if (!handle) {
         detail::throw_null_handle("${action.cpp_name} handle is null");
     }
@@ -50,16 +50,63 @@ ${field.cpp_type} ${action.cpp_name}::${field.cpp_name}() const {
         detail::throw_null_handle("${field.c_getter} returned null");
     }
     return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "bsn_tlv_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "table_feature_prop_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.kind == "action_id_list": ?>
+    auto* list = ${field.c_getter}(handle);
+    if (!list) {
+        detail::throw_null_handle("${field.c_getter} returned null");
+    }
+    return ${field.cpp_type}::from_raw(reinterpret_cast<of_object_t*>(list), version());
+<?py         elif field.is_enum: ?>
+<?py             raw_type = field.getter_param_type or "std::uint32_t" ?>
+    ${raw_type} raw{};
+<?py             if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, &raw);
+<?py             else: ?>
+    detail::check_status(${field.c_getter}(handle, &raw), "${field.c_getter} failed");
+<?py             #endif ?>
+    return static_cast<${field.cpp_type}>(raw);
+<?py         elif field.kind == "octets": ?>
+<?py             if field.getter_returns_pointer: ?>
+    // TODO: ${field.c_getter} returns a pointer, but C++ type is Octets - type mismatch
+    // This field should probably be a list type instead
+    return ${field.cpp_type}{};
+<?py             else: ?>
+    ${field.cpp_type} value;
+<?py                 getter_accessor = field.getter_accessor or "value.mutable_raw_for_get()" ?>
+<?py                 if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, ${getter_accessor});
+<?py                 else: ?>
+    detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+<?py                 #endif ?>
+    value.sync_from_raw();
+    return value;
+<?py             #endif ?>
 <?py         else: ?>
     ${field.cpp_type} value{};
 <?py             getter_accessor = field.getter_accessor or "&value" ?>
+<?py             if field.getter_returns_void: ?>
+    ${field.c_getter}(handle, ${getter_accessor});
+<?py             else: ?>
     detail::check_status(${field.c_getter}(handle, ${getter_accessor}), "${field.c_getter} failed");
+<?py             #endif ?>
     return value;
 <?py         #endif ?>
 }
 
 <?py         setter_signature = f"{field.cpp_type} value" ?>
-<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
 <?py             setter_signature = f"const {field.cpp_type}& value" ?>
 <?py         #endif ?>
 void ${action.cpp_name}::${field.setter_name}(${setter_signature}) {
@@ -68,14 +115,60 @@ void ${action.cpp_name}::${field.setter_name}(${setter_signature}) {
         detail::throw_null_handle("${action.cpp_name} handle is null");
     }
 <?py         if field.kind == "match": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_match_t*>(value.raw()));
+<?py             else: ?>
     detail::check_status(${field.c_setter}(handle, const_cast<of_match_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
 <?py         elif field.kind == "action_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw()));
+<?py             else: ?>
     detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
 <?py         elif field.kind == "instruction_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw()));
+<?py             else: ?>
     detail::check_status(${field.c_setter}(handle, const_cast<of_list_instruction_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "bsn_tlv_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_bsn_tlv_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_bsn_tlv_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "table_feature_prop_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_table_feature_prop_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_table_feature_prop_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "action_id_list": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_list_action_id_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_list_action_id_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.kind == "octets": ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, const_cast<of_octets_t*>(value.raw()));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, const_cast<of_octets_t*>(value.raw())), "${field.c_setter} failed");
+<?py             #endif ?>
+<?py         elif field.is_enum: ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, static_cast<std::uint32_t>(value));
+<?py             else: ?>
+    detail::check_status(${field.c_setter}(handle, static_cast<std::uint32_t>(value)), "${field.c_setter} failed");
+<?py             #endif ?>
 <?py         else: ?>
 <?py             setter_argument = field.setter_argument or "value" ?>
+<?py             if field.setter_returns_void: ?>
+    ${field.c_setter}(handle, ${setter_argument});
+<?py             else: ?>
     detail::check_status(${field.c_setter}(handle, ${setter_argument}), "${field.c_setter} failed");
+<?py             #endif ?>
 <?py         #endif ?>
 }
 

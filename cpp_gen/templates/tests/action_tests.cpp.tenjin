@@ -1,0 +1,82 @@
+#include "ofp/actions.hpp"
+#include "ofp/builders.hpp"
+
+#include <iostream>
+#include <cassert>
+
+using namespace ${namespace};
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+#define TEST(name) \
+    do { \
+        std::cout << "  Running: " << #name << "... "; \
+        name(); \
+        std::cout << "PASSED" << std::endl; \
+    } while(0)
+
+#define ASSERT_EQ(a, b) \
+    do { \
+        auto _a = (a); \
+        auto _b = (b); \
+        if (!(_a == _b)) { \
+            std::cerr << "FAILED: " << #a << " == " << #b << std::endl; \
+            std::abort(); \
+        } \
+    } while(0)
+
+// Test ActionOutput
+void test_action_output() {
+    auto action = builders::actions::make_output(PortNumber{1}, 0, Version::v1_4);
+
+    ASSERT_EQ(action.version(), Version::v1_4);
+    ASSERT_EQ(action.port().value(), 1u);
+    ASSERT_EQ(action.maxLen(), 0);
+
+    // Test setters
+    action.setPort(PortNumber{2});
+    ASSERT_EQ(action.port().value(), 2u);
+
+    action.setMaxLen(128);
+    ASSERT_EQ(action.maxLen(), 128);
+}
+
+// Test ActionList
+void test_action_list() {
+    ActionList list(Version::v1_4);
+
+    // Add actions
+    auto output1 = builders::actions::make_output(PortNumber{1}, 0, Version::v1_4);
+    auto output2 = builders::actions::make_output(PortNumber{2}, 0, Version::v1_4);
+
+    list.append(output1);
+    list.append(output2);
+
+    // Get entries
+    auto entries = list.entries();
+    ASSERT_EQ(entries.size(), 2u);
+}
+
+// Test ActionList emplace
+void test_action_list_emplace() {
+    ActionList list(Version::v1_4);
+
+    // Emplace directly creates action in the list
+    list.emplace<ActionOutput>([](ActionOutput& a) {
+        a.setPort(PortNumber{3});
+    });
+
+    auto entries = list.entries();
+    ASSERT_EQ(entries.size(), 1u);
+}
+
+int main() {
+    std::cout << "Running Action Tests..." << std::endl;
+
+    TEST(test_action_output);
+    TEST(test_action_list);
+    TEST(test_action_list_emplace);
+
+    std::cout << std::endl << "All Action tests passed!" << std::endl;
+    return 0;
+}

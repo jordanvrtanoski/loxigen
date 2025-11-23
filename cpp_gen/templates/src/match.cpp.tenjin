@@ -42,4 +42,601 @@ void Match::init(Version version) noexcept {
     match_.version = detail::to_of_version(version);
 }
 
+// Port fields
+PortNumber Match::inPort() const noexcept {
+    return PortNumber(match_.fields.in_port);
+}
+
+void Match::setInPort(PortNumber port) noexcept {
+    match_.fields.in_port = port.value();
+    match_.masks.in_port = 0xFFFFFFFF;
+}
+
+PortNumber Match::inPhyPort() const noexcept {
+    return PortNumber(match_.fields.in_phy_port);
+}
+
+void Match::setInPhyPort(PortNumber port) noexcept {
+    match_.fields.in_phy_port = port.value();
+    match_.masks.in_phy_port = 0xFFFFFFFF;
+}
+
+// Metadata
+std::uint64_t Match::metadata() const noexcept {
+    return match_.fields.metadata;
+}
+
+void Match::setMetadata(std::uint64_t value, std::uint64_t mask) noexcept {
+    match_.fields.metadata = value;
+    match_.masks.metadata = mask;
+}
+
+std::uint64_t Match::metadataMask() const noexcept {
+    return match_.masks.metadata;
+}
+
+// Ethernet fields
+MacAddress Match::ethDst() const noexcept {
+    return MacAddress(match_.fields.eth_dst);
+}
+
+void Match::setEthDst(const MacAddress& addr) noexcept {
+    match_.fields.eth_dst = addr.raw();
+    std::memset(&match_.masks.eth_dst, 0xFF, sizeof(match_.masks.eth_dst));
+}
+
+void Match::setEthDst(const MacAddress& addr, const MacAddress& mask) noexcept {
+    match_.fields.eth_dst = addr.raw();
+    match_.masks.eth_dst = mask.raw();
+}
+
+MacAddress Match::ethDstMask() const noexcept {
+    return MacAddress(match_.masks.eth_dst);
+}
+
+MacAddress Match::ethSrc() const noexcept {
+    return MacAddress(match_.fields.eth_src);
+}
+
+void Match::setEthSrc(const MacAddress& addr) noexcept {
+    match_.fields.eth_src = addr.raw();
+    std::memset(&match_.masks.eth_src, 0xFF, sizeof(match_.masks.eth_src));
+}
+
+void Match::setEthSrc(const MacAddress& addr, const MacAddress& mask) noexcept {
+    match_.fields.eth_src = addr.raw();
+    match_.masks.eth_src = mask.raw();
+}
+
+MacAddress Match::ethSrcMask() const noexcept {
+    return MacAddress(match_.masks.eth_src);
+}
+
+std::uint16_t Match::ethType() const noexcept {
+    return match_.fields.eth_type;
+}
+
+void Match::setEthType(std::uint16_t type) noexcept {
+    match_.fields.eth_type = type;
+    match_.masks.eth_type = 0xFFFF;
+}
+
+// VLAN fields
+std::uint16_t Match::vlanVid() const noexcept {
+    return match_.fields.vlan_vid;
+}
+
+void Match::setVlanVid(std::uint16_t vid, std::uint16_t mask) noexcept {
+    match_.fields.vlan_vid = vid;
+    match_.masks.vlan_vid = mask;
+}
+
+std::uint16_t Match::vlanVidMask() const noexcept {
+    return match_.masks.vlan_vid;
+}
+
+std::uint8_t Match::vlanPcp() const noexcept {
+    return match_.fields.vlan_pcp;
+}
+
+void Match::setVlanPcp(std::uint8_t pcp) noexcept {
+    match_.fields.vlan_pcp = pcp;
+    match_.masks.vlan_pcp = 0xFF;
+}
+
+// IP common fields
+std::uint8_t Match::ipDscp() const noexcept {
+    return match_.fields.ip_dscp;
+}
+
+void Match::setIpDscp(std::uint8_t dscp) noexcept {
+    match_.fields.ip_dscp = dscp;
+    match_.masks.ip_dscp = 0xFF;
+}
+
+std::uint8_t Match::ipEcn() const noexcept {
+    return match_.fields.ip_ecn;
+}
+
+void Match::setIpEcn(std::uint8_t ecn) noexcept {
+    match_.fields.ip_ecn = ecn;
+    match_.masks.ip_ecn = 0xFF;
+}
+
+std::uint8_t Match::ipProto() const noexcept {
+    return match_.fields.ip_proto;
+}
+
+void Match::setIpProto(std::uint8_t proto) noexcept {
+    match_.fields.ip_proto = proto;
+    match_.masks.ip_proto = 0xFF;
+}
+
+// IPv4 fields
+IPv4Address Match::ipv4Src() const noexcept {
+    return IPv4Address(match_.fields.ipv4_src);
+}
+
+void Match::setIpv4Src(IPv4Address addr) noexcept {
+    match_.fields.ipv4_src = addr.raw();
+    match_.masks.ipv4_src = 0xFFFFFFFF;
+}
+
+void Match::setIpv4Src(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.ipv4_src = addr.raw();
+    match_.masks.ipv4_src = mask.raw();
+}
+
+IPv4Address Match::ipv4SrcMask() const noexcept {
+    return IPv4Address(match_.masks.ipv4_src);
+}
+
+IPv4Address Match::ipv4Dst() const noexcept {
+    return IPv4Address(match_.fields.ipv4_dst);
+}
+
+void Match::setIpv4Dst(IPv4Address addr) noexcept {
+    match_.fields.ipv4_dst = addr.raw();
+    match_.masks.ipv4_dst = 0xFFFFFFFF;
+}
+
+void Match::setIpv4Dst(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.ipv4_dst = addr.raw();
+    match_.masks.ipv4_dst = mask.raw();
+}
+
+IPv4Address Match::ipv4DstMask() const noexcept {
+    return IPv4Address(match_.masks.ipv4_dst);
+}
+
+// IPv6 fields
+IPv6Address Match::ipv6Src() const noexcept {
+    return IPv6Address(match_.fields.ipv6_src);
+}
+
+void Match::setIpv6Src(const IPv6Address& addr) noexcept {
+    match_.fields.ipv6_src = addr.raw();
+    std::memset(&match_.masks.ipv6_src, 0xFF, sizeof(match_.masks.ipv6_src));
+}
+
+void Match::setIpv6Src(const IPv6Address& addr, const IPv6Address& mask) noexcept {
+    match_.fields.ipv6_src = addr.raw();
+    match_.masks.ipv6_src = mask.raw();
+}
+
+IPv6Address Match::ipv6SrcMask() const noexcept {
+    return IPv6Address(match_.masks.ipv6_src);
+}
+
+IPv6Address Match::ipv6Dst() const noexcept {
+    return IPv6Address(match_.fields.ipv6_dst);
+}
+
+void Match::setIpv6Dst(const IPv6Address& addr) noexcept {
+    match_.fields.ipv6_dst = addr.raw();
+    std::memset(&match_.masks.ipv6_dst, 0xFF, sizeof(match_.masks.ipv6_dst));
+}
+
+void Match::setIpv6Dst(const IPv6Address& addr, const IPv6Address& mask) noexcept {
+    match_.fields.ipv6_dst = addr.raw();
+    match_.masks.ipv6_dst = mask.raw();
+}
+
+IPv6Address Match::ipv6DstMask() const noexcept {
+    return IPv6Address(match_.masks.ipv6_dst);
+}
+
+std::uint32_t Match::ipv6Flabel() const noexcept {
+    return match_.fields.ipv6_flabel;
+}
+
+void Match::setIpv6Flabel(std::uint32_t flabel, std::uint32_t mask) noexcept {
+    match_.fields.ipv6_flabel = flabel;
+    match_.masks.ipv6_flabel = mask;
+}
+
+std::uint32_t Match::ipv6FlabelMask() const noexcept {
+    return match_.masks.ipv6_flabel;
+}
+
+// TCP fields
+std::uint16_t Match::tcpSrc() const noexcept {
+    return match_.fields.tcp_src;
+}
+
+void Match::setTcpSrc(std::uint16_t port) noexcept {
+    match_.fields.tcp_src = port;
+    match_.masks.tcp_src = 0xFFFF;
+}
+
+std::uint16_t Match::tcpDst() const noexcept {
+    return match_.fields.tcp_dst;
+}
+
+void Match::setTcpDst(std::uint16_t port) noexcept {
+    match_.fields.tcp_dst = port;
+    match_.masks.tcp_dst = 0xFFFF;
+}
+
+// UDP fields
+std::uint16_t Match::udpSrc() const noexcept {
+    return match_.fields.udp_src;
+}
+
+void Match::setUdpSrc(std::uint16_t port) noexcept {
+    match_.fields.udp_src = port;
+    match_.masks.udp_src = 0xFFFF;
+}
+
+std::uint16_t Match::udpDst() const noexcept {
+    return match_.fields.udp_dst;
+}
+
+void Match::setUdpDst(std::uint16_t port) noexcept {
+    match_.fields.udp_dst = port;
+    match_.masks.udp_dst = 0xFFFF;
+}
+
+// SCTP fields
+std::uint16_t Match::sctpSrc() const noexcept {
+    return match_.fields.sctp_src;
+}
+
+void Match::setSctpSrc(std::uint16_t port) noexcept {
+    match_.fields.sctp_src = port;
+    match_.masks.sctp_src = 0xFFFF;
+}
+
+std::uint16_t Match::sctpDst() const noexcept {
+    return match_.fields.sctp_dst;
+}
+
+void Match::setSctpDst(std::uint16_t port) noexcept {
+    match_.fields.sctp_dst = port;
+    match_.masks.sctp_dst = 0xFFFF;
+}
+
+// ICMPv4 fields
+std::uint8_t Match::icmpv4Type() const noexcept {
+    return match_.fields.icmpv4_type;
+}
+
+void Match::setIcmpv4Type(std::uint8_t type) noexcept {
+    match_.fields.icmpv4_type = type;
+    match_.masks.icmpv4_type = 0xFF;
+}
+
+std::uint8_t Match::icmpv4Code() const noexcept {
+    return match_.fields.icmpv4_code;
+}
+
+void Match::setIcmpv4Code(std::uint8_t code) noexcept {
+    match_.fields.icmpv4_code = code;
+    match_.masks.icmpv4_code = 0xFF;
+}
+
+// ICMPv6 fields
+std::uint8_t Match::icmpv6Type() const noexcept {
+    return match_.fields.icmpv6_type;
+}
+
+void Match::setIcmpv6Type(std::uint8_t type) noexcept {
+    match_.fields.icmpv6_type = type;
+    match_.masks.icmpv6_type = 0xFF;
+}
+
+std::uint8_t Match::icmpv6Code() const noexcept {
+    return match_.fields.icmpv6_code;
+}
+
+void Match::setIcmpv6Code(std::uint8_t code) noexcept {
+    match_.fields.icmpv6_code = code;
+    match_.masks.icmpv6_code = 0xFF;
+}
+
+// ARP fields
+std::uint16_t Match::arpOp() const noexcept {
+    return match_.fields.arp_op;
+}
+
+void Match::setArpOp(std::uint16_t op) noexcept {
+    match_.fields.arp_op = op;
+    match_.masks.arp_op = 0xFFFF;
+}
+
+IPv4Address Match::arpSpa() const noexcept {
+    return IPv4Address(match_.fields.arp_spa);
+}
+
+void Match::setArpSpa(IPv4Address addr) noexcept {
+    match_.fields.arp_spa = addr.raw();
+    match_.masks.arp_spa = 0xFFFFFFFF;
+}
+
+void Match::setArpSpa(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.arp_spa = addr.raw();
+    match_.masks.arp_spa = mask.raw();
+}
+
+IPv4Address Match::arpSpaMask() const noexcept {
+    return IPv4Address(match_.masks.arp_spa);
+}
+
+IPv4Address Match::arpTpa() const noexcept {
+    return IPv4Address(match_.fields.arp_tpa);
+}
+
+void Match::setArpTpa(IPv4Address addr) noexcept {
+    match_.fields.arp_tpa = addr.raw();
+    match_.masks.arp_tpa = 0xFFFFFFFF;
+}
+
+void Match::setArpTpa(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.arp_tpa = addr.raw();
+    match_.masks.arp_tpa = mask.raw();
+}
+
+IPv4Address Match::arpTpaMask() const noexcept {
+    return IPv4Address(match_.masks.arp_tpa);
+}
+
+MacAddress Match::arpSha() const noexcept {
+    return MacAddress(match_.fields.arp_sha);
+}
+
+void Match::setArpSha(const MacAddress& addr) noexcept {
+    match_.fields.arp_sha = addr.raw();
+    std::memset(&match_.masks.arp_sha, 0xFF, sizeof(match_.masks.arp_sha));
+}
+
+void Match::setArpSha(const MacAddress& addr, const MacAddress& mask) noexcept {
+    match_.fields.arp_sha = addr.raw();
+    match_.masks.arp_sha = mask.raw();
+}
+
+MacAddress Match::arpShaMask() const noexcept {
+    return MacAddress(match_.masks.arp_sha);
+}
+
+MacAddress Match::arpTha() const noexcept {
+    return MacAddress(match_.fields.arp_tha);
+}
+
+void Match::setArpTha(const MacAddress& addr) noexcept {
+    match_.fields.arp_tha = addr.raw();
+    std::memset(&match_.masks.arp_tha, 0xFF, sizeof(match_.masks.arp_tha));
+}
+
+void Match::setArpTha(const MacAddress& addr, const MacAddress& mask) noexcept {
+    match_.fields.arp_tha = addr.raw();
+    match_.masks.arp_tha = mask.raw();
+}
+
+MacAddress Match::arpThaMask() const noexcept {
+    return MacAddress(match_.masks.arp_tha);
+}
+
+// MPLS fields
+std::uint32_t Match::mplsLabel() const noexcept {
+    return match_.fields.mpls_label;
+}
+
+void Match::setMplsLabel(std::uint32_t label) noexcept {
+    match_.fields.mpls_label = label;
+    match_.masks.mpls_label = 0xFFFFFFFF;
+}
+
+std::uint8_t Match::mplsTc() const noexcept {
+    return match_.fields.mpls_tc;
+}
+
+void Match::setMplsTc(std::uint8_t tc) noexcept {
+    match_.fields.mpls_tc = tc;
+    match_.masks.mpls_tc = 0xFF;
+}
+
+std::uint8_t Match::mplsBos() const noexcept {
+    return match_.fields.mpls_bos;
+}
+
+void Match::setMplsBos(std::uint8_t bos) noexcept {
+    match_.fields.mpls_bos = bos;
+    match_.masks.mpls_bos = 0xFF;
+}
+
+// Tunnel fields
+std::uint64_t Match::tunnelId() const noexcept {
+    return match_.fields.tunnel_id;
+}
+
+void Match::setTunnelId(std::uint64_t id, std::uint64_t mask) noexcept {
+    match_.fields.tunnel_id = id;
+    match_.masks.tunnel_id = mask;
+}
+
+std::uint64_t Match::tunnelIdMask() const noexcept {
+    return match_.masks.tunnel_id;
+}
+
+IPv4Address Match::tunnelIpv4Src() const noexcept {
+    return IPv4Address(match_.fields.tunnel_ipv4_src);
+}
+
+void Match::setTunnelIpv4Src(IPv4Address addr) noexcept {
+    match_.fields.tunnel_ipv4_src = addr.raw();
+    match_.masks.tunnel_ipv4_src = 0xFFFFFFFF;
+}
+
+void Match::setTunnelIpv4Src(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.tunnel_ipv4_src = addr.raw();
+    match_.masks.tunnel_ipv4_src = mask.raw();
+}
+
+IPv4Address Match::tunnelIpv4SrcMask() const noexcept {
+    return IPv4Address(match_.masks.tunnel_ipv4_src);
+}
+
+IPv4Address Match::tunnelIpv4Dst() const noexcept {
+    return IPv4Address(match_.fields.tunnel_ipv4_dst);
+}
+
+void Match::setTunnelIpv4Dst(IPv4Address addr) noexcept {
+    match_.fields.tunnel_ipv4_dst = addr.raw();
+    match_.masks.tunnel_ipv4_dst = 0xFFFFFFFF;
+}
+
+void Match::setTunnelIpv4Dst(IPv4Address addr, IPv4Address mask) noexcept {
+    match_.fields.tunnel_ipv4_dst = addr.raw();
+    match_.masks.tunnel_ipv4_dst = mask.raw();
+}
+
+IPv4Address Match::tunnelIpv4DstMask() const noexcept {
+    return IPv4Address(match_.masks.tunnel_ipv4_dst);
+}
+
+// Connection Tracking fields (Nicira extensions)
+std::uint32_t Match::ctState() const noexcept {
+    return match_.fields.conn_tracking_state;
+}
+
+void Match::setCtState(std::uint32_t state, std::uint32_t mask) noexcept {
+    match_.fields.conn_tracking_state = state;
+    match_.masks.conn_tracking_state = mask;
+}
+
+std::uint32_t Match::ctStateMask() const noexcept {
+    return match_.masks.conn_tracking_state;
+}
+
+std::uint16_t Match::ctZone() const noexcept {
+    return match_.fields.conn_tracking_zone;
+}
+
+void Match::setCtZone(std::uint16_t zone) noexcept {
+    match_.fields.conn_tracking_zone = zone;
+    match_.masks.conn_tracking_zone = 0xFFFF;
+}
+
+std::uint32_t Match::ctMark() const noexcept {
+    return match_.fields.conn_tracking_mark;
+}
+
+void Match::setCtMark(std::uint32_t mark, std::uint32_t mask) noexcept {
+    match_.fields.conn_tracking_mark = mark;
+    match_.masks.conn_tracking_mark = mask;
+}
+
+std::uint32_t Match::ctMarkMask() const noexcept {
+    return match_.masks.conn_tracking_mark;
+}
+
+std::uint8_t Match::ctNwProto() const noexcept {
+    return match_.fields.conn_tracking_nw_proto;
+}
+
+void Match::setCtNwProto(std::uint8_t proto) noexcept {
+    match_.fields.conn_tracking_nw_proto = proto;
+    match_.masks.conn_tracking_nw_proto = 0xFF;
+}
+
+std::uint32_t Match::ctNwSrc() const noexcept {
+    return match_.fields.conn_tracking_nw_src;
+}
+
+void Match::setCtNwSrc(std::uint32_t addr, std::uint32_t mask) noexcept {
+    match_.fields.conn_tracking_nw_src = addr;
+    match_.masks.conn_tracking_nw_src = mask;
+}
+
+std::uint32_t Match::ctNwSrcMask() const noexcept {
+    return match_.masks.conn_tracking_nw_src;
+}
+
+std::uint32_t Match::ctNwDst() const noexcept {
+    return match_.fields.conn_tracking_nw_dst;
+}
+
+void Match::setCtNwDst(std::uint32_t addr, std::uint32_t mask) noexcept {
+    match_.fields.conn_tracking_nw_dst = addr;
+    match_.masks.conn_tracking_nw_dst = mask;
+}
+
+std::uint32_t Match::ctNwDstMask() const noexcept {
+    return match_.masks.conn_tracking_nw_dst;
+}
+
+IPv6Address Match::ctIpv6Src() const noexcept {
+    return IPv6Address(match_.fields.conn_tracking_ipv6_src);
+}
+
+void Match::setCtIpv6Src(const IPv6Address& addr) noexcept {
+    match_.fields.conn_tracking_ipv6_src = addr.raw();
+    std::memset(&match_.masks.conn_tracking_ipv6_src, 0xFF, sizeof(match_.masks.conn_tracking_ipv6_src));
+}
+
+void Match::setCtIpv6Src(const IPv6Address& addr, const IPv6Address& mask) noexcept {
+    match_.fields.conn_tracking_ipv6_src = addr.raw();
+    match_.masks.conn_tracking_ipv6_src = mask.raw();
+}
+
+IPv6Address Match::ctIpv6SrcMask() const noexcept {
+    return IPv6Address(match_.masks.conn_tracking_ipv6_src);
+}
+
+IPv6Address Match::ctIpv6Dst() const noexcept {
+    return IPv6Address(match_.fields.conn_tracking_ipv6_dst);
+}
+
+void Match::setCtIpv6Dst(const IPv6Address& addr) noexcept {
+    match_.fields.conn_tracking_ipv6_dst = addr.raw();
+    std::memset(&match_.masks.conn_tracking_ipv6_dst, 0xFF, sizeof(match_.masks.conn_tracking_ipv6_dst));
+}
+
+void Match::setCtIpv6Dst(const IPv6Address& addr, const IPv6Address& mask) noexcept {
+    match_.fields.conn_tracking_ipv6_dst = addr.raw();
+    match_.masks.conn_tracking_ipv6_dst = mask.raw();
+}
+
+IPv6Address Match::ctIpv6DstMask() const noexcept {
+    return IPv6Address(match_.masks.conn_tracking_ipv6_dst);
+}
+
+std::uint16_t Match::ctTpSrc() const noexcept {
+    return match_.fields.conn_tracking_tp_src;
+}
+
+void Match::setCtTpSrc(std::uint16_t port) noexcept {
+    match_.fields.conn_tracking_tp_src = port;
+    match_.masks.conn_tracking_tp_src = 0xFFFF;
+}
+
+std::uint16_t Match::ctTpDst() const noexcept {
+    return match_.fields.conn_tracking_tp_dst;
+}
+
+void Match::setCtTpDst(std::uint16_t port) noexcept {
+    match_.fields.conn_tracking_tp_dst = port;
+    match_.masks.conn_tracking_tp_dst = 0xFFFF;
+}
+
 } // namespace ${namespace}

@@ -55,14 +55,18 @@ ${"    " * len(stack)}namespace ${name} {
 <?py     params = [] ?>
 <?py     for field in accessible_fields: ?>
 <?py         param_type = field.cpp_type ?>
-<?py         if field.kind in {"match", "action_list", "instruction_list"} or field.pass_by_const_ref: ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
 <?py             param_type = f"const {param_type}&" ?>
 <?py         #endif ?>
-<?py         params.append(f"{param_type} {field.cpp_name}") ?>
+<?py         default_suffix = "" ?>
+<?py         if field.kind == "octets": ?>
+<?py             default_suffix = f" = {field.cpp_type}{{}}" ?>
+<?py         #endif ?>
+<?py         params.append(f"{param_type} {field.cpp_name}{default_suffix}") ?>
 <?py     #endfor ?>
 <?py     params.append(f"Version version = {default_version_expr}") ?>
 <?py     indent = "    " * len(stack) ?>
-${indent}inline ${action.cpp_name} ${helper.name}(${", ".join(params)}) {
+${indent}inline ${action.cpp_name} make_${helper.name}(${", ".join(params)}) {
 ${indent}    ${action.cpp_name} action(version);
 <?py     for field in accessible_fields: ?>
 ${indent}    action.${field.setter_name}(${field.cpp_name});
@@ -105,14 +109,18 @@ ${"    " * len(stack)}namespace ${name} {
 <?py     params = [] ?>
 <?py     for field in accessible_fields: ?>
 <?py         param_type = field.cpp_type ?>
-<?py         if field.kind in {"match", "action_list", "instruction_list"}: ?>
+<?py         if field.kind in {"match", "action_list", "instruction_list", "bsn_tlv_list", "table_feature_prop_list", "action_id_list"} or field.pass_by_const_ref: ?>
 <?py             param_type = f"const {param_type}&" ?>
 <?py         #endif ?>
-<?py         params.append(f"{param_type} {field.cpp_name}") ?>
+<?py         default_suffix = "" ?>
+<?py         if field.kind == "octets": ?>
+<?py             default_suffix = f" = {field.cpp_type}{{}}" ?>
+<?py         #endif ?>
+<?py         params.append(f"{param_type} {field.cpp_name}{default_suffix}") ?>
 <?py     #endfor ?>
 <?py     params.append(f"Version version = {default_version_expr}") ?>
 <?py     indent = "    " * len(stack) ?>
-${indent}inline ${inst.cpp_name} ${helper.name}(${", ".join(params)}) {
+${indent}inline ${inst.cpp_name} make_${helper.name}(${", ".join(params)}) {
 ${indent}    ${inst.cpp_name} inst(version);
 <?py     for field in accessible_fields: ?>
 ${indent}    inst.${field.setter_name}(${field.cpp_name});

@@ -1,0 +1,310 @@
+#include "ofp/match.hpp"
+#include "ofp/types.hpp"
+
+#include <iostream>
+#include <cstring>
+#include <cassert>
+
+using namespace ${namespace};
+
+<?py default_version_expr = default_version_cpp or "Version::v0_0" ?>
+
+#define TEST(name) \
+    do { \
+        std::cout << "  Running: " << #name << "... "; \
+        name(); \
+        std::cout << "PASSED" << std::endl; \
+    } while(0)
+
+#define ASSERT_EQ(a, b) \
+    do { \
+        auto _a = (a); \
+        auto _b = (b); \
+        if (!(_a == _b)) { \
+            std::cerr << "FAILED: " << #a << " == " << #b << std::endl; \
+            std::abort(); \
+        } \
+    } while(0)
+
+#define ASSERT_TRUE(expr) \
+    do { \
+        if (!(expr)) { \
+            std::cerr << "FAILED: " << #expr << " is not true" << std::endl; \
+            std::abort(); \
+        } \
+    } while(0)
+
+// Test basic Match construction
+void test_match_construction() {
+    Match m1;
+    ASSERT_EQ(m1.version(), ${default_version_expr});
+
+    Match m2(Version::v1_4);
+    ASSERT_EQ(m2.version(), Version::v1_4);
+
+    // Copy construction
+    Match m3(m2);
+    ASSERT_EQ(m3.version(), Version::v1_4);
+
+    // Copy assignment
+    Match m4;
+    m4 = m2;
+    ASSERT_EQ(m4.version(), Version::v1_4);
+}
+
+// Test version management
+void test_match_version() {
+    Match m;
+    m.set_version(Version::v1_3);
+    ASSERT_EQ(m.version(), Version::v1_3);
+}
+
+// Test clear fields
+void test_match_clear_fields() {
+    Match m(Version::v1_4);
+    m.setInPort(PortNumber{42});
+    m.setEthType(0x0800);
+
+    m.clear_fields();
+    ASSERT_EQ(m.version(), Version::v1_4); // Version preserved
+    ASSERT_EQ(m.inPort().value(), 0u); // Fields cleared
+    ASSERT_EQ(m.ethType(), 0u);
+}
+
+// Test port fields
+void test_match_port_fields() {
+    Match m;
+
+    m.setInPort(PortNumber{1});
+    ASSERT_EQ(m.inPort().value(), 1u);
+
+    m.setInPhyPort(PortNumber{2});
+    ASSERT_EQ(m.inPhyPort().value(), 2u);
+}
+
+// Test metadata field
+void test_match_metadata() {
+    Match m;
+
+    // Exact match (full mask)
+    m.setMetadata(0x123456789ABCDEF0ULL);
+    ASSERT_EQ(m.metadata(), 0x123456789ABCDEF0ULL);
+    ASSERT_EQ(m.metadataMask(), ~0ULL);
+
+    // Masked match
+    m.setMetadata(0x1234, 0xFF00);
+    ASSERT_EQ(m.metadata(), 0x1234ULL);
+    ASSERT_EQ(m.metadataMask(), 0xFF00ULL);
+}
+
+// Test Ethernet fields
+void test_match_ethernet_fields() {
+    Match m;
+
+    // MAC addresses
+    of_mac_addr_t mac1 = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    of_mac_addr_t mac2 = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
+    of_mac_addr_t mask = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
+
+    m.setEthSrc(MacAddress(mac1));
+    ASSERT_TRUE(std::memcmp(m.ethSrc().raw().addr, mac1.addr, 6) == 0);
+
+    m.setEthDst(MacAddress(mac2), MacAddress(mask));
+    ASSERT_TRUE(std::memcmp(m.ethDst().raw().addr, mac2.addr, 6) == 0);
+    ASSERT_TRUE(std::memcmp(m.ethDstMask().raw().addr, mask.addr, 6) == 0);
+
+    // EtherType
+    m.setEthType(0x0800);
+    ASSERT_EQ(m.ethType(), 0x0800);
+}
+
+// Test VLAN fields
+void test_match_vlan_fields() {
+    Match m;
+
+    m.setVlanVid(100);
+    ASSERT_EQ(m.vlanVid(), 100);
+    ASSERT_EQ(m.vlanVidMask(), 0xFFFF);
+
+    m.setVlanVid(200, 0x0FFF);
+    ASSERT_EQ(m.vlanVid(), 200);
+    ASSERT_EQ(m.vlanVidMask(), 0x0FFF);
+
+    m.setVlanPcp(5);
+    ASSERT_EQ(m.vlanPcp(), 5);
+}
+
+// Test IP common fields
+void test_match_ip_common_fields() {
+    Match m;
+
+    m.setIpDscp(10);
+    ASSERT_EQ(m.ipDscp(), 10);
+
+    m.setIpEcn(3);
+    ASSERT_EQ(m.ipEcn(), 3);
+
+    m.setIpProto(6); // TCP
+    ASSERT_EQ(m.ipProto(), 6);
+}
+
+// Test IPv4 fields
+void test_match_ipv4_fields() {
+    Match m;
+
+    // Exact match
+    m.setIpv4Src(IPv4Address{0x0a000001}); // 10.0.0.1
+    ASSERT_EQ(m.ipv4Src().raw(), 0x0a000001);
+    ASSERT_EQ(m.ipv4SrcMask().raw(), 0xFFFFFFFF);
+
+    // Masked match (subnet)
+    m.setIpv4Dst(IPv4Address{0x0a000000}, IPv4Address{0xffffff00}); // 10.0.0.0/24
+    ASSERT_EQ(m.ipv4Dst().raw(), 0x0a000000);
+    ASSERT_EQ(m.ipv4DstMask().raw(), 0xffffff00);
+}
+
+// Test IPv6 fields
+void test_match_ipv6_fields() {
+    Match m;
+
+    of_ipv6_t addr = {0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+    of_ipv6_t mask_full;
+    std::memset(&mask_full, 0xFF, sizeof(mask_full));
+
+    m.setIpv6Src(IPv6Address(addr));
+    ASSERT_TRUE(std::memcmp(m.ipv6Src().raw().addr, addr.addr, 16) == 0);
+    ASSERT_TRUE(std::memcmp(m.ipv6SrcMask().raw().addr, mask_full.addr, 16) == 0);
+
+    m.setIpv6Flabel(0x12345);
+    ASSERT_EQ(m.ipv6Flabel(), 0x12345u);
+}
+
+// Test TCP/UDP/SCTP fields
+void test_match_transport_fields() {
+    Match m;
+
+    m.setTcpSrc(80);
+    ASSERT_EQ(m.tcpSrc(), 80);
+
+    m.setTcpDst(8080);
+    ASSERT_EQ(m.tcpDst(), 8080);
+
+    m.setUdpSrc(53);
+    ASSERT_EQ(m.udpSrc(), 53);
+
+    m.setUdpDst(5353);
+    ASSERT_EQ(m.udpDst(), 5353);
+
+    m.setSctpSrc(1234);
+    ASSERT_EQ(m.sctpSrc(), 1234);
+
+    m.setSctpDst(5678);
+    ASSERT_EQ(m.sctpDst(), 5678);
+}
+
+// Test ICMP fields
+void test_match_icmp_fields() {
+    Match m;
+
+    m.setIcmpv4Type(8); // Echo request
+    ASSERT_EQ(m.icmpv4Type(), 8);
+
+    m.setIcmpv4Code(0);
+    ASSERT_EQ(m.icmpv4Code(), 0);
+
+    m.setIcmpv6Type(128); // Echo request
+    ASSERT_EQ(m.icmpv6Type(), 128);
+
+    m.setIcmpv6Code(0);
+    ASSERT_EQ(m.icmpv6Code(), 0);
+}
+
+// Test ARP fields
+void test_match_arp_fields() {
+    Match m;
+
+    m.setArpOp(1); // Request
+    ASSERT_EQ(m.arpOp(), 1);
+
+    m.setArpSpa(IPv4Address{0x0a000001});
+    ASSERT_EQ(m.arpSpa().raw(), 0x0a000001);
+
+    m.setArpTpa(IPv4Address{0x0a000002}, IPv4Address{0xffffff00});
+    ASSERT_EQ(m.arpTpa().raw(), 0x0a000002);
+    ASSERT_EQ(m.arpTpaMask().raw(), 0xffffff00);
+
+    of_mac_addr_t sha = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+    of_mac_addr_t tha = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF};
+
+    m.setArpSha(MacAddress(sha));
+    ASSERT_TRUE(std::memcmp(m.arpSha().raw().addr, sha.addr, 6) == 0);
+
+    m.setArpTha(MacAddress(tha));
+    ASSERT_TRUE(std::memcmp(m.arpTha().raw().addr, tha.addr, 6) == 0);
+}
+
+// Test MPLS fields
+void test_match_mpls_fields() {
+    Match m;
+
+    m.setMplsLabel(100);
+    ASSERT_EQ(m.mplsLabel(), 100u);
+
+    m.setMplsTc(5);
+    ASSERT_EQ(m.mplsTc(), 5);
+
+    m.setMplsBos(1);
+    ASSERT_EQ(m.mplsBos(), 1);
+}
+
+// Test Tunnel fields
+void test_match_tunnel_fields() {
+    Match m;
+
+    m.setTunnelId(0x123456789ABCDEF0ULL);
+    ASSERT_EQ(m.tunnelId(), 0x123456789ABCDEF0ULL);
+
+    m.setTunnelIpv4Src(IPv4Address{0x0a000001});
+    ASSERT_EQ(m.tunnelIpv4Src().raw(), 0x0a000001);
+
+    m.setTunnelIpv4Dst(IPv4Address{0x0a000002}, IPv4Address{0xffffff00});
+    ASSERT_EQ(m.tunnelIpv4Dst().raw(), 0x0a000002);
+    ASSERT_EQ(m.tunnelIpv4DstMask().raw(), 0xffffff00);
+}
+
+// Test that raw field access still works
+void test_match_raw_access() {
+    Match m;
+
+    // Set via raw access
+    m.fields().in_port = 42;
+    ASSERT_EQ(m.inPort().value(), 42u);
+
+    // Set via accessor, read via raw
+    m.setInPort(PortNumber{99});
+    ASSERT_EQ(m.fields().in_port, 99u);
+}
+
+int main() {
+    std::cout << "Running Match Tests..." << std::endl;
+
+    TEST(test_match_construction);
+    TEST(test_match_version);
+    TEST(test_match_clear_fields);
+    TEST(test_match_port_fields);
+    TEST(test_match_metadata);
+    TEST(test_match_ethernet_fields);
+    TEST(test_match_vlan_fields);
+    TEST(test_match_ip_common_fields);
+    TEST(test_match_ipv4_fields);
+    TEST(test_match_ipv6_fields);
+    TEST(test_match_transport_fields);
+    TEST(test_match_icmp_fields);
+    TEST(test_match_arp_fields);
+    TEST(test_match_mpls_fields);
+    TEST(test_match_tunnel_fields);
+    TEST(test_match_raw_access);
+
+    std::cout << std::endl << "All Match tests passed!" << std::endl;
+    return 0;
+}
